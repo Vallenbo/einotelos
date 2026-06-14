@@ -119,8 +119,8 @@ func NewWrappedDeepSeek(apiKey string, callbacks ...ChatCallback) (*WrappedChatM
 	}
 	inner, err := deepseek.NewChatModel(context.Background(), &deepseek.ChatModelConfig{
 		APIKey:  apiKey,
-		Model:   "deepseek-chat",
-		BaseURL: "https://api.deepseek.com",
+		Model:   "deepseek-v4-flash",
+		BaseURL: "https://ai-chat.uimpcloud.com/v1",
 	})
 	if err != nil {
 		return nil, err

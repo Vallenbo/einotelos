@@ -20,11 +20,11 @@ type Translator struct {
 
 // TranslatorConfig 翻译器配置
 type TranslatorConfig struct {
-	APIKey   string
-	Model    string
-	BaseURL  string
-	Timeout  time.Duration
-	Retries  int
+	APIKey  string
+	Model   string
+	BaseURL string
+	Timeout time.Duration
+	Retries int
 }
 
 // NewTranslator 创建一个新的翻译器实例
@@ -109,8 +109,8 @@ func main() {
 	apiKey := os.Getenv("DEEPSEEK_API_KEY")
 	translator, err := NewTranslator(TranslatorConfig{
 		APIKey:  apiKey,
-		Model:   "deepseek-chat",
-		BaseURL: "https://api.deepseek.com",
+		Model:   "deepseek-v4-flash",
+		BaseURL: "https://ai-chat.uimpcloud.com/v1",
 		Timeout: 30 * time.Second,
 		Retries: 2,
 	})

@@ -6,10 +6,11 @@ import (
 	"log"
 	"os"
 
-	"github.com/NuyoahCh/einotelos/lab11/common"
 	"github.com/cloudwego/eino-ext/components/model/deepseek"
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
+
+	"github.com/NuyoahCh/einotelos/lab11/common"
 )
 
 // ImageUnderstanding 演示如何使用 Eino 框架进行图像理解
@@ -21,8 +22,8 @@ func main() {
 	// DeepSeek 支持图像理解功能
 	chatModel, err := deepseek.NewChatModel(ctx, &deepseek.ChatModelConfig{
 		APIKey:  os.Getenv("DEEPSEEK_API_KEY"),
-		Model:   "deepseek-chat", // 使用支持视觉的模型
-		BaseURL: "https://api.deepseek.com",
+		Model:   "deepseek-v4-flash", // 使用支持视觉的模型
+		BaseURL: "https://ai-chat.uimpcloud.com/v1",
 	})
 	if err != nil {
 		log.Fatalf("创建 ChatModel 实例失败: %v", err)

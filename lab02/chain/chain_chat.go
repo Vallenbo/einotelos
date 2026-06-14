@@ -83,9 +83,9 @@ func main() {
 	}
 
 	chatModel, err := deepseek.NewChatModel(ctx, &deepseek.ChatModelConfig{
-		APIKey:  os.Getenv("DEEPSEEK_API_KEY"), // 获取环境变量中的 APIKey 配置
-		Model:   "deepseek-chat",               // 指定使用的模型名称
-		BaseURL: "https://api.deepseek.com",    // 自选的 API 服务器地址
+		APIKey:  os.Getenv("DEEPSEEK_API_KEY"),      // 获取环境变量中的 APIKey 配置
+		Model:   "deepseek-v4-flash",                // 指定使用的模型名称
+		BaseURL: "https://ai-chat.uimpcloud.com/v1", // 自选的 API 服务器地址
 	})
 	if err != nil {
 		log.Fatalf("创建 DeepSeek ChatModel 失败: %v", err)
@@ -138,7 +138,7 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	
+
 	// 7) lambda：从 toolsNode 输出中提取“工具返回内容”，转成普通 user 文本（避免 role=tool）
 	toolToTextOps := func(
 		ctx context.Context,

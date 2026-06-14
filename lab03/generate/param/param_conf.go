@@ -31,8 +31,8 @@ func main() {
 func basicExample(ctx context.Context) {
 	chatModel, err := deepseek.NewChatModel(ctx, &deepseek.ChatModelConfig{
 		APIKey:  os.Getenv("DEEPSEEK_API_KEY"),
-		Model:   "deepseek-chat",
-		BaseURL: "https://api.deepseek.com",
+		Model:   "deepseek-v4-flash",
+		BaseURL: "https://ai-chat.uimpcloud.com/v1",
 	})
 	if err != nil {
 		log.Fatalf("创建失败: %v", err)
@@ -57,8 +57,8 @@ func advancedExample(ctx context.Context) {
 	chatModel, err := deepseek.NewChatModel(ctx, &deepseek.ChatModelConfig{
 		// 基础配置
 		APIKey:  os.Getenv("DEEPSEEK_API_KEY"),
-		Model:   "deepseek-chat",
-		BaseURL: "https://api.deepseek.com",
+		Model:   "deepseek-v4-flash",
+		BaseURL: "https://ai-chat.uimpcloud.com/v1",
 		Timeout: 30 * time.Second,
 
 		// 生成参数
@@ -95,8 +95,8 @@ func advancedExample(ctx context.Context) {
 func creativeExample(ctx context.Context) {
 	chatModel, err := deepseek.NewChatModel(ctx, &deepseek.ChatModelConfig{
 		APIKey:  os.Getenv("DEEPSEEK_API_KEY"),
-		Model:   "deepseek-chat",
-		BaseURL: "https://api.deepseek.com",
+		Model:   "deepseek-v4-flash",
+		BaseURL: "https://ai-chat.uimpcloud.com/v1",
 
 		// 高温度设置，适合创意写作
 		Temperature: 1.2,  // 更高的随机性

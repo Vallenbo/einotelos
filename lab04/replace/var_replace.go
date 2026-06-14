@@ -42,8 +42,8 @@ func main() {
 	// 5. 使用生成的消息调用模型
 	chatModel, err := deepseek.NewChatModel(ctx, &deepseek.ChatModelConfig{
 		APIKey:  os.Getenv("DEEPSEEK_API_KEY"),
-		Model:   "deepseek-chat",
-		BaseURL: "https://api.deepseek.com",
+		Model:   "deepseek-v4-flash",
+		BaseURL: "https://ai-chat.uimpcloud.com/v1",
 	})
 	if err != nil {
 		log.Fatalf("创建模型失败: %v", err)

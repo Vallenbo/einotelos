@@ -38,8 +38,8 @@ func NewDocumentQA(arkAPIKey, arkModel, deepseekAPIKey string) (*DocumentQA, err
 	// 创建 DeepSeek ChatModel
 	chatModel, err := deepseek.NewChatModel(ctx, &deepseek.ChatModelConfig{
 		APIKey:  deepseekAPIKey,
-		Model:   "deepseek-chat",
-		BaseURL: "https://api.deepseek.com",
+		Model:   "deepseek-v4-flash",
+		BaseURL: "https://ai-chat.uimpcloud.com/v1",
 	})
 	if err != nil {
 		return nil, err

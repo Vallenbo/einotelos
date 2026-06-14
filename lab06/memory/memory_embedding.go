@@ -114,8 +114,8 @@ func main() {
 	// 5. 使用检索结果增强 LLM 回答（RAG）
 	chatModel, err := deepseek.NewChatModel(ctx, &deepseek.ChatModelConfig{
 		APIKey:  os.Getenv("DEEPSEEK_API_KEY"),
-		Model:   "deepseek-chat",
-		BaseURL: "https://api.deepseek.com",
+		Model:   "deepseek-v4-flash",
+		BaseURL: "https://ai-chat.uimpcloud.com/v1",
 	})
 	if err != nil {
 		log.Fatalf("创建 ChatModel 失败: %v", err)
