@@ -20,10 +20,10 @@ func main01() {
 	// Separators: 分隔符列表，按优先级顺序使用（默认：["\\n", ".", "?", "!"]）
 	// KeepType: 分隔符保留方式（KeepTypeNone: 丢弃，KeepTypeStart: 保留在开头，KeepTypeEnd: 保留在结尾）
 	splitter, err := recursive.NewSplitter(ctx, &recursive.Config{
-		ChunkSize:   500,                           // 每个块最多 500 个字符
-		OverlapSize: 50,                            // 块之间重叠 50 个字符
+		ChunkSize:   500,                            // 每个块最多 500 个字符
+		OverlapSize: 50,                             // 块之间重叠 50 个字符
 		Separators:  []string{"\\n", ".", "?", "!"}, // 分隔符列表（可选，默认值）
-		KeepType:    recursive.KeepTypeNone,        // 丢弃分隔符
+		KeepType:    recursive.KeepTypeNone,         // 丢弃分隔符
 	})
 	if err != nil {
 		log.Fatalf("创建分割器失败: %v", err)
@@ -72,4 +72,3 @@ func main01() {
 		fmt.Printf("元数据: %v\\n\\n", chunk.MetaData)
 	}
 }
-

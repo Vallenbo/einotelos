@@ -7,7 +7,7 @@ import (
 
 	fileloader "github.com/cloudwego/eino-ext/components/document/loader/file"
 	htmlparser "github.com/cloudwego/eino-ext/components/document/parser/html"
-	recursive "github.com/cloudwego/eino-ext/components/document/transformer/splitter/recursive"
+	"github.com/cloudwego/eino-ext/components/document/transformer/splitter/recursive"
 	"github.com/cloudwego/eino/components/document"
 	"github.com/cloudwego/eino/schema"
 )

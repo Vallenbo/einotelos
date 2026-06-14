@@ -24,11 +24,11 @@ func main() {
 	collectionName := "eino_test" // 确保你已按官方说明创建好字段和向量维度 :contentReference[oaicite:10]{index=10}
 
 	cfg := &volc_vikingdb.IndexerConfig{
-		Host:   "api-vikingdb.volces.com",
-		Region: "cn-beijing",
-		AK:     ak,
-		SK:     sk,
-		Scheme: "https",
+		Host:       "api-vikingdb.volces.com",
+		Region:     "cn-beijing",
+		AK:         ak,
+		SK:         sk,
+		Scheme:     "https",
 		Collection: collectionName,
 		EmbeddingConfig: volc_vikingdb.EmbeddingConfig{
 			UseBuiltin: true,

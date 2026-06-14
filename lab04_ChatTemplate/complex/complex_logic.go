@@ -10,10 +10,10 @@ import (
 )
 
 type UserProfile struct {
-	Name       string
-	Age        int
-	Interests  []string
-	VIPLevel   int
+	Name      string
+	Age       int
+	Interests []string
+	VIPLevel  int
 }
 
 func main() {
