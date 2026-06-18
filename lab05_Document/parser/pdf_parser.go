@@ -1,5 +1,9 @@
 package main
 
+// PDF 解析器演示：从 PDF 二进制文件中提取文本内容为 schema.Document。
+// PDF 是二进制格式，不能像文本文件一样直接读取，必须依赖专用解析库（如 unidoc/pdftotext）。
+// ToPages 控制是否按页拆分：按页拆分便于精细检索，合并则方便全文语义理解。
+
 import (
 	"context"
 	"fmt"
@@ -11,38 +15,31 @@ import (
 )
 
 func main() {
-	// 创建上下文
 	ctx := context.Background()
 
-	// 创建 PDF 解析器
-	// 根据 eino-ext 源码，使用 NewPDFParser 和 Config（不是 ParserConfig）
-	// ToPages: 如果为 true，会将 PDF 按页分割成多个文档；如果为 false，会将所有页面合并为一个文档
+	// NewPDFParser（而非 NewParser）是 eino-ext 提供的 PDF 专用构造函数
+	// ToPages=false：将所有页面合并为一个 Document，避免跨页上下文被割裂
 	pdfParser, err := pdfparser.NewPDFParser(ctx, &pdfparser.Config{
-		ToPages: false, // false: 合并所有页面为一个文档；true: 每页一个文档
+		ToPages: false,
 	})
 	if err != nil {
 		log.Fatalf("创建 PDF 解析器失败: %v", err)
 	}
 
-	// 打开 PDF 文件
-	// 注意：这是一个示例路径，实际使用时请替换为你的 PDF 文件路径
 	file, err := os.Open("./testdata/sample.pdf")
 	if err != nil {
 		log.Fatalf("打开文件失败: %v\\n提示：请确保 ./testdata/sample.pdf 文件存在", err)
 	}
 	defer file.Close()
 
-	// 解析 PDF
-	// 可以使用 WithToPages 选项在运行时覆盖配置中的 ToPages 设置
+	// 运行时可通过 pdfparser.WithToPages(true) 覆盖配置，适合某些文档按页处理、某些合并的场景
 	docs, err := pdfParser.Parse(ctx, file,
 		parser.WithURI("./testdata/sample.pdf"),
-		// pdfparser.WithToPages(true), // 可选：运行时指定按页分割
 	)
 	if err != nil {
 		log.Fatalf("解析 PDF 失败: %v", err)
 	}
 
-	// 打印解析结果
 	fmt.Printf("解析了 %d 个文档\\n", len(docs))
 	for i, doc := range docs {
 		fmt.Printf("\\n=== 文档 %d ===\\n", i+1)

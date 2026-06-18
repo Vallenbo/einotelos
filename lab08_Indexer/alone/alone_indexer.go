@@ -7,7 +7,7 @@ import (
 	"fmt"
 )
 
-// ======= (1) 定义 Document 结构体 =======
+// Document 自定义文档结构，比 schema.Document 多了 Vector 字段
 type Document struct {
 	ID      string
 	Content string
@@ -17,7 +17,7 @@ type Document struct {
 
 func (d *Document) WithVector(v []float32) { d.Vector = v }
 
-// ======= (2) 定义 Embedder 接口及其简单实现 =======
+// Embedder 抽象出向量化能力，可替换为 ARK/Ollama 等真实实现
 type Embedder interface {
 	EmbedStrings(ctx context.Context, texts []string) ([][]float32, error)
 }
@@ -27,7 +27,7 @@ type FakeEmbedder struct{}
 func (e *FakeEmbedder) EmbedStrings(ctx context.Context, texts []string) ([][]float32, error) {
 	out := make([][]float32, 0, len(texts))
 	for _, t := range texts {
-		// 生成一个非常简单的“假向量”：长度=4，用内容长度等特征填充
+		// 用内容统计量做伪向量“假向量”：长度=4，用内容长度等特征填充
 		out = append(out, []float32{
 			float32(len(t)),
 			float32(len([]rune(t))),
@@ -38,7 +38,7 @@ func (e *FakeEmbedder) EmbedStrings(ctx context.Context, texts []string) ([][]fl
 	return out, nil
 }
 
-// ======= (3) 定义 Option 结构体及其构造函数 =======
+// Options 通过函数选项模式让 Store 行为可配置
 type Options struct {
 	SubIndexes []string
 	Embedding  Embedder
@@ -53,12 +53,12 @@ func WithEmbedding(emb Embedder) Option {
 	return func(o *Options) { o.Embedding = emb }
 }
 
-// ======= (4) 定义 Indexer 接口 =======
+// Indexer 定义核心接口：接收文档列表，返回存储 ID 列表
 type Indexer interface {
 	Store(ctx context.Context, docs []*Document, opts ...Option) ([]string, error)
 }
 
-// ======= (5) 实现内存索引器 MemoryIndexer =======
+// MemoryIndexer 用 map 模拟向量数据库，key 为 "subIndex:docID"
 type MemoryIndexer struct {
 	store map[string]*Document
 }
@@ -68,7 +68,7 @@ func NewMemoryIndexer() *MemoryIndexer {
 }
 
 func (mi *MemoryIndexer) Store(ctx context.Context, docs []*Document, opts ...Option) ([]string, error) {
-	// 1) 合并公共 option
+	// 合并所有 Option 函数到同一个 Options 结构
 	o := &Options{}
 	for _, opt := range opts {
 		opt(o)
@@ -77,7 +77,7 @@ func (mi *MemoryIndexer) Store(ctx context.Context, docs []*Document, opts ...Op
 		o.SubIndexes = []string{"default"}
 	}
 
-	// 2) 如果注入了 Embedding，则先向量化（这对应官方“Embedding 是用于生成文档向量的组件”）:contentReference[oaicite:4]{index=4}
+	// 若传入 Embedder 则在存储前先向量化，对应"先 Embedding 后 Index"的常见流水线
 	if o.Embedding != nil {
 		texts := make([]string, len(docs))
 		for i, d := range docs {
@@ -92,7 +92,7 @@ func (mi *MemoryIndexer) Store(ctx context.Context, docs []*Document, opts ...Op
 		}
 	}
 
-	// 3) 写入存储：对每个 SubIndex 都建一份逻辑索引
+	// 每个文档写入每个 SubIndex，实现逻辑上的多空间隔离
 	ids := make([]string, 0, len(docs))
 	for _, d := range docs {
 		if d.ID == "" {
@@ -113,7 +113,6 @@ func hashID(s string) string {
 	return hex.EncodeToString(h[:8])
 }
 
-// ======= (6) 运行实验 =======
 func main() {
 	ctx := context.Background()
 	indexer := NewMemoryIndexer()
@@ -126,7 +125,8 @@ func main() {
 	ids, err := indexer.Store(
 		ctx,
 		docs,
-		WithSubIndexes([]string{"kb_1", "kb_2"}), // 对应官方 Option 示例 :contentReference[oaicite:5]{index=5}
+		// 同时写入两个 SubIndex 模拟双知识库，每个文档在两个索引下各有一条记录
+		WithSubIndexes([]string{"kb_1", "kb_2"}),
 		WithEmbedding(&FakeEmbedder{}),
 	)
 	if err != nil {

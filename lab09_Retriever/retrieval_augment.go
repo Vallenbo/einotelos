@@ -22,7 +22,7 @@ type RagPack struct {
 	OriginalQuery string
 	RewriteQuery  string
 	Docs          []*schema.Document
-	Context       string // 拼好的证据上下文
+	Context       string // 将多篇文档拼接为一段连续文本，方便直接嵌入 prompt
 	HasKnowledge  bool
 }
 
@@ -36,7 +36,8 @@ func main() {
 		UnstableResp3: true,
 	})
 
-	// 2) Embedder（用于 query 向量化；Retriever 公共 option 里就有 Embedding）:contentReference[oaicite:2]{index=2}
+	// 2) Embedder：将 query 转为向量，Retriever 通过公共 Option 接收 Embedder 实例。
+	// 选择 Ollama 而非云端服务，是因为本地部署可避免网络延迟和数据隐私问题。
 	embedder, err := ollama.NewEmbedder(ctx, &ollama.EmbeddingConfig{
 		Model:   "modelscope.cn/nomic-ai/nomic-embed-text-v1.5-GGUF:latest",
 		BaseURL: "http://127.0.0.1:11434",
@@ -45,7 +46,8 @@ func main() {
 		panic(err)
 	}
 
-	// 3) Redis Retriever
+	// 3) Redis Retriever：基于 Redis 的向量检索实现。
+	// Redis 同时支持向量索引和 KV 存储，适合中小规模知识库场景，省去额外部署向量数据库的成本。
 	ret, err := rr.NewRetriever(ctx, &rr.RetrieverConfig{
 		Client:    rdb,
 		Index:     "doc_index",
@@ -78,7 +80,7 @@ func main() {
 		RetrievePolicy{
 			TopK:           5,
 			ScoreThreshold: 0.2,
-			SubIndex:       "pet_kb", // 你有做子索引隔离的话就用；没有就留空
+			SubIndex:       "pet_kb", // 子索引用于隔离不同知识领域；若 Redis 中未建子索引，传空字符串即可。
 		},
 	)
 	if err != nil {
@@ -92,7 +94,8 @@ func main() {
 	fmt.Println("context  :\n", pack.Context)
 }
 
-// ====== 检索策略（你可以按业务扩展成 A/B、按 query 长度自适应等） ======
+// RetrievePolicy 定义检索行为的可调参数，将策略与执行逻辑解耦。
+// 提取为独立结构体而非分散的参数，是为了支持 A/B 测试和 query 长度自适应等高级场景。
 type RetrievePolicy struct {
 	TopK           int
 	ScoreThreshold float64
@@ -121,7 +124,8 @@ func RetrieveAugment(
 
 	rewrite := RewriteQuery(query)
 
-	// 公共 Option：TopK / ScoreThreshold / Index / SubIndex / Embedding 等 :contentReference[oaicite:6]{index=6}
+	// 通过 Retriever Option 而非函数参数传入检索控制参数，是为了保持 Retriever 接口的通用性。
+	// 这样同一个 Retriever 实例可在不同场景下使用不同的 TopK/阈值/索引。
 	opts := make([]einoRetriever.Option, 0, 4)
 	if p.TopK > 0 {
 		opts = append(opts, einoRetriever.WithTopK(p.TopK))
@@ -172,14 +176,16 @@ func RewriteQuery(q string) string {
 	return strings.Join(strings.Fields(s), " ")
 }
 
-// BuildContext：把 docs 转成可喂给大模型的证据块
+// BuildContext 将检索结果拼接为结构化的证据文本，方便模型理解每段内容的来源。
+// 保留文档 ID 是为了支持后续的溯源验证，让调用方能追溯到原始知识条目。
 func BuildContext(docs []*schema.Document) string {
 	if len(docs) == 0 {
 		return ""
 	}
 	var b strings.Builder
 	for i, d := range docs {
-		// 你也可以把 MetaData 的来源、分数、chunk_id 等拼进去做可追溯
+		// 除文档 ID 外，还可在此处嵌入来源、相关性分数、chunk_id 等元信息。
+		// 这些信息不影响模型回答，但对调试和可信度审计非常关键。
 		fmt.Fprintf(&b, "证据%d（id=%s）:\n%s\n\n", i+1, d.ID, d.Content)
 	}
 	return b.String()

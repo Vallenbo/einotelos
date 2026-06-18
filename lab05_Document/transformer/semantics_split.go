@@ -1,5 +1,10 @@
 package main
 
+// 语义分割演示：根据文本语义相似度而非固定长度来切分文档。
+// 传统按字符数切分会切断完整语义段落，导致下游检索和生成质量下降。
+// 语义分割器先按分隔符粗切，再通过 embedding 计算相邻片段的语义差异，
+// 差异超过百分位阈值时切断，从而让每个分块都保持主题内聚。
+
 import (
 	"context"
 	"fmt"
@@ -11,41 +16,36 @@ import (
 	"github.com/cloudwego/eino/schema"
 )
 
-// main
+// main02 避免与同目录下其他 main 冲突
 func main02() {
-	// 创建上下文
 	ctx := context.Background()
 
-	// 创建 Embedding 模型（语义分割器需要）
-	// 注意：需要设置环境变量 ARK_API_KEY 和 ARK_MODEL
-	// ARK_API_KEY: 从 https://cloud.bytedance.net/ark/region:ark+cn-beijing/endpoint 获取
-	// ARK_MODEL: 模型端点 ID，例如 "ep-20240909094235-xxxx"（必须是支持 embedding 的模型）
+	// 创建语义分割所需的 embedding 模型 —— 语义分割器内部需计算相邻片段的向量相似度
+	// 必须使用支持 embedding 的模型端点，不能是纯文本对话模型
 	embedder, err := ark.NewEmbedder(ctx, &ark.EmbeddingConfig{
-		APIKey: os.Getenv("ARK_API_KEY"), // 例如: "xxxxxx-xxxx-xxxx-xxxx-xxxxxxx"
-		Model:  os.Getenv("ARK_MODEL"),   // 例如: "ep-20240909094235-xxxx"
+		APIKey: os.Getenv("ARK_API_KEY"),
+		Model:  os.Getenv("ARK_MODEL"),
 	})
 	if err != nil {
 		log.Fatalf("创建 Embedder 失败: %v", err)
 	}
 
-	// 创建语义分割器
-	// Embedding: 用于计算语义相似度的 Embedding 模型
-	// Percentile: 分割阈值，如果两个块之间的差异大于 X 百分位数，则分割（默认 0.9）
-	// BufferSize: 在计算 embedding 时，每个块前后拼接的块数量（用于提高准确性）
-	// MinChunkSize: 最小块大小，小于此大小的块会被合并到相邻块
-	// Separators: 分隔符列表，按顺序使用（默认：["\\n", ".", "?", "!"]）
+	// 配置语义分割器
+	// Percentile: 设为 0.7 意味着"相邻片段语义差异超过 70% 样本"时才切断，比默认 0.9 更激进
+	// BufferSize: 为 1 则在计算 embedding 时各拼接前后各 1 块，让边界判断更平滑
+	// MinChunkSize: 小于 50 字符的碎片会被合并到相邻块，避免产生无意义短块
 	splitter, err := semantic.NewSplitter(ctx, &semantic.Config{
-		Embedding:    embedder,                       // 用于计算语义相似度的 Embedding 模型
-		Percentile:   0.7,                            // 分割阈值（0-1 之间，默认 0.9）
-		BufferSize:   1,                              // 每个块前后拼接的块数量（可选）
-		MinChunkSize: 50,                             // 最小块大小（可选）
-		Separators:   []string{"\\n", ".", "?", "!"}, // 分隔符列表（可选，默认值）
+		Embedding:    embedder,
+		Percentile:   0.7,
+		BufferSize:   1,
+		MinChunkSize: 50,
+		Separators:   []string{"\\n", ".", "?", "!"},
 	})
 	if err != nil {
 		log.Fatalf("创建分割器失败: %v", err)
 	}
 
-	// 创建文档
+	// 准备测试文档：每段谈论不同主题，便于观察语义分割是否能正确切分
 	doc := &schema.Document{
 		Content: `
 		第一段：Go 语言是 Google 开发的一门编程语言。它具有并发支持、静态类型、快速编译等特点。
@@ -61,13 +61,12 @@ func main02() {
 		},
 	}
 
-	// 分割文档
+	// Transform 会对输入文档列表逐一处理，返回语义分块结果
 	chunks, err := splitter.Transform(ctx, []*schema.Document{doc})
 	if err != nil {
 		log.Fatalf("分割文档失败: %v", err)
 	}
 
-	// 打印分割结果
 	fmt.Printf("原文长度: %d 字符\\n", len(doc.Content))
 	fmt.Printf("分割成 %d 块\\n\\n", len(chunks))
 

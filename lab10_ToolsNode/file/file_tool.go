@@ -11,7 +11,9 @@ import (
 	"github.com/cloudwego/eino/schema"
 )
 
-// FileReaderTool 文件读取工具
+// FileReaderTool 实现文件读取功能的 tool，让 Agent 能读取本地文件。
+// 设计为独立工具而非内置到 Agent 中，遵循"单一工具只做一件事"的原则，
+// 也便于复用到不同的 Agent 配置中。
 type FileReaderTool struct{}
 
 func (t *FileReaderTool) Info(ctx context.Context) (*schema.ToolInfo, error) {
@@ -43,7 +45,8 @@ func (t *FileReaderTool) InvokableRun(ctx context.Context, argumentsInJSON strin
 		return "", err
 	}
 
-	// 读取文件
+	// os.ReadFile 直接将整个文件读入内存，适合小文件场景。
+	// 生产中使用时需添加文件大小限制和路径安全检查，防止路径穿越攻击。
 	content, err := os.ReadFile(params.FilePath)
 	if err != nil {
 		result := FileReaderResult{
@@ -64,7 +67,8 @@ func (t *FileReaderTool) InvokableRun(ctx context.Context, argumentsInJSON strin
 	return string(resultJSON), nil
 }
 
-// FileWriterTool 文件写入工具
+// FileWriterTool 实现文件写入功能的 tool，与 FileReaderTool 配合使用。
+// 读写分离的设计让 LLM 可以灵活组合它们完成文件处理工作流。
 type FileWriterTool struct{}
 
 func (t *FileWriterTool) Info(ctx context.Context) (*schema.ToolInfo, error) {
@@ -102,7 +106,10 @@ func (t *FileWriterTool) InvokableRun(ctx context.Context, argumentsInJSON strin
 		return "", err
 	}
 
-	// 写入文件
+	// os.WriteFile 直接写入磁盘。生产环境应考虑：
+	// 1. 写前先检查目录是否存在
+	// 2. 使用临时文件+重命名保证写入原子性
+	// 3. 限制写入路径防止覆盖系统文件
 	err := os.WriteFile(params.FilePath, []byte(params.Content), 0644)
 
 	var result FileWriterResult
@@ -125,7 +132,7 @@ func (t *FileWriterTool) InvokableRun(ctx context.Context, argumentsInJSON strin
 func main() {
 	ctx := context.Background()
 
-	// 测试文件写入
+	// 先写入再读取，模拟 Agent 的"写文件→读文件→确认内容"工作流。
 	writer := &FileWriterTool{}
 	writeParams := FileWriterParams{
 		FilePath: "test_output.txt",
@@ -138,7 +145,7 @@ func main() {
 	}
 	fmt.Printf("写入结果: %s\\n", writeResult)
 
-	// 测试文件读取
+	// 读取刚写入的文件，验证读写一致性。
 	reader := &FileReaderTool{}
 	readParams := FileReaderParams{
 		FilePath: "test_output.txt",
@@ -150,6 +157,6 @@ func main() {
 	}
 	fmt.Printf("读取结果: %s\\n", readResult)
 
-	// 清理测试文件
+	// 测试结束后清理临时文件，保持工作目录整洁。
 	os.Remove("test_output.txt")
 }

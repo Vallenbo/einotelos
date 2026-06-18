@@ -15,70 +15,38 @@ import (
 	"github.com/cloudwego/eino/schema"
 )
 
-// 工具入参
+// playerInfoRequest 定义工具入参。工具函数需要结构体以便 JSON schema 自动推导参数格式。
 type playerInfoRequest struct {
 	Email string `json:"email"`
 	Name  string `json:"name"`
 }
 
-// 工具出参
+// playerInfoResponse 定义查询用户篮球信息的出参。字段 json 标签确保 schema 与实际字段名一致，避免模型误解。
 type playerInfoResponse struct {
 	Name        string `json:"name"`
 	Email       string `json:"email"`
-	Role        string `json:"role"`         // 后卫/锋线/中锋/教练/爱好者
-	HeightCM    int    `json:"height_cm"`    // 身高
-	WeightKG    int    `json:"weight_kg"`    // 体重
-	PlayStyle   string `json:"play_style"`   // 风格
-	WeeklyHours int    `json:"weekly_hours"` // 每周训练/打球时长
+	Role        string `json:"role"`         // 位置：后卫/锋线/中锋/教练/爱好者，模型据此做位置建议
+	HeightCM    int    `json:"height_cm"`    // 身高（cm），用于评估适合的场上位置
+	WeightKG    int    `json:"weight_kg"`    // 体重（kg），与身高结合判断体型优势
+	PlayStyle   string `json:"play_style"`   // 打球风格，模型据此匹配合适的训练方案
+	WeeklyHours int    `json:"weekly_hours"` // 每周训练时长，用于制定切合实际的训练计划
 }
 
 func main() {
 	ctx := context.Background()
+	// 创建 Graph 编排，展示如何用有向无环图替代 Chain 来组织更灵活的多步推理流程。
 	g := compose.NewGraph[map[string]any, *schema.Message]()
 
-	// 1) ChatTemplate 节点（篮球主题）
-	systemTpl := `你是一名篮球教练与比赛分析师。你需要结合用户的基本信息与训练习惯，
-使用 player_info API，为其补全信息，然后给出适合他的训练计划、位置建议与一套简单战术建议。
-注意：邮箱必须出现，用于查询信息。`
-
+	// 第一步：定义 ChatTemplate 节点。Graph 中各节点独立，可复用、可分别调试。
 	chatTpl := prompt.FromMessages(schema.FString,
-		schema.SystemMessage(systemTpl),
+		schema.SystemMessage(systemPrompt),
 		schema.MessagesPlaceholder("histories", true),
 		schema.UserMessage("{user_query}"),
 	)
 
-	// 2) 推荐模板
-	recommendTpl := `
-你是一名篮球教练与比赛分析师。请结合工具返回的用户信息，为用户输出建议，要求具体、可执行。
+	// 第二步：推荐模板定义在 chatTemplate.go 中，作为第二轮 system prompt。
 
---- 训练资源（可选方案库）---
-
-### A. 训练方向库（按位置/风格）
-**1. 后卫（控运与节奏）**
-- 核心：运球对抗、挡拆阅读、急停跳投、突破分球
-- 训练：左右手变向组合、弱侧手终结、1v1 变速
-
-**2. 锋线（持球终结与防守）**
-- 核心：三威胁、低位脚步、协防轮转、错位单打
-- 训练：三分接投+一运、背身转身、closeout 防守
-
-**3. 内线（篮下统治与护框）**
-- 核心：卡位、顺下吃饼、护框、二次进攻
-- 训练：对抗上篮、掩护质量、篮板站位
-
-### B. 一套简单战术（适合大多数业余队）
-- **高位挡拆（P&R）**：持球人借掩护突破/投篮/分球，弱侧埋伏投手
-- **Spain P&R（简化版）**：挡拆后再给顺下人做背掩护，制造错位/空切
-- **5-out（五外）**：拉开空间，强弱侧转移球，靠突破分球创造空位三分
-
-### C. 输出规则
-1) 先总结用户画像（身高体重、风格、每周训练时长）
-2) 给出建议位置与核心技能树（3-5个技能）
-3) 输出一周训练计划（按天、每次45-90分钟）
-4) 给一套战术建议 + 业余局实战注意事项（3条）
-`
-
-	// 3) DeepSeek ChatModel（环境变量取 key）
+	// 第三步：创建 DeepSeek ChatModel。先检查环境变量，避免运行时因空 Key 报错。
 	apiKey := os.Getenv("DEEPSEEK_API_KEY")
 	if apiKey == "" {
 		log.Fatal("缺少环境变量 DEEPSEEK_API_KEY")
@@ -93,7 +61,7 @@ func main() {
 		log.Fatalf("创建 DeepSeek ChatModel 失败: %v", err)
 	}
 
-	// 4) 工具：player_info（mock 示例）
+	// 第四步：创建工具 player_info。工具函数接收结构体参数，由 LLM 通过 tool_calls 触发。
 	playerInfoTool := utils.NewTool(
 		&schema.ToolInfo{
 			Name: "player_info",
@@ -104,7 +72,7 @@ func main() {
 			}),
 		},
 		func(ctx context.Context, input *playerInfoRequest) (*playerInfoResponse, error) {
-			// demo：随便 mock 一份
+			// demo：固定返回值模拟真实数据库查询，实际开发应替换为 RPC/DB 调用
 			return &playerInfoResponse{
 				Name:        input.Name,
 				Email:       input.Email,
@@ -117,7 +85,7 @@ func main() {
 		},
 	)
 
-	// 5) 绑定工具到模型（让模型能产生 tool_calls）
+	// 第五步：将工具注册到模型，告诉模型可以调用 player_info 获取数据。
 	info, err := playerInfoTool.Info(ctx)
 	if err != nil {
 		panic(err)
@@ -126,7 +94,7 @@ func main() {
 		panic(err)
 	}
 
-	// 6) ToolsNode
+	// 第六步：创建 ToolsNode 节点，负责执行模型发出的 tool_calls 并返回结果。
 	toolsNode, err := compose.NewToolNode(ctx, &compose.ToolsNodeConfig{
 		Tools: []tool.BaseTool{playerInfoTool},
 	})
@@ -134,19 +102,15 @@ func main() {
 		panic(err)
 	}
 
-	// 7) Lambda：从 toolsNode 输出 messages 中提取工具结果 -> 转成普通 user 文本
-	// 这样第二次调用 ChatModel 时不携带 role=tool，避免 400。
-	extractToolOps := func(
-		ctx context.Context,
-		input *schema.StreamReader[[]*schema.Message],
-	) (*schema.StreamReader[*schema.Message], error) {
+	// 第七步：Lambda 节点，将 ToolsNode 输出的工具结果转换为普通 user 文本。
+	// 如果不做此转换，第二轮 ChatModel 调用会收到 role=tool 的消息，部分 API 报 400。
+	extractToolOps := func(ctx context.Context, input *schema.StreamReader[[]*schema.Message]) (*schema.StreamReader[*schema.Message], error) {
 		return schema.StreamReaderWithConvert(input, func(msgs []*schema.Message) (*schema.Message, error) {
 			if len(msgs) == 0 {
 				return nil, errors.New("no messages from tools node")
 			}
 
-			// 这里用一个更“保守”的策略：把 toolsNode 输出的所有 message 内容拼起来，
-			// 作为纯文本喂给下一轮（不依赖 Role 字段是否叫 Role）
+			// 保守策略：将 ToolsNode 输出的所有消息序列化为 JSON 文本，避免依赖 Role 字段名，提高跨版本兼容性。
 			type msgLite struct {
 				Role    string `json:"role,omitempty"`
 				Content string `json:"content,omitempty"`
@@ -157,8 +121,8 @@ func main() {
 					continue
 				}
 				lites = append(lites, msgLite{
-					Role:    string(m.Role), // schema.Message 的 Role 字段
-					Content: m.Content,      // Content 一般都有
+					Role:    string(m.Role),
+					Content: m.Content,
 				})
 			}
 			b, _ := json.MarshalIndent(lites, "", "  ")
@@ -169,7 +133,7 @@ func main() {
 	}
 	extractToolLambda := compose.TransformableLambda[[]*schema.Message, *schema.Message](extractToolOps)
 
-	// 8) Lambda：构造第二次模型输入：system(recommendTpl) + user(工具结果文本)
+	// 第八步：Lambda 节点，将工具结果与推荐模板合并为第二轮模型输入：system(chatTemplate) + user(工具结果文本)。
 	buildPromptOps := func(
 		ctx context.Context,
 		input *schema.StreamReader[*schema.Message],
@@ -179,14 +143,14 @@ func main() {
 				return nil, errors.New("nil message")
 			}
 			out := make([]*schema.Message, 0, 2)
-			out = append(out, schema.SystemMessage(recommendTpl))
+			out = append(out, schema.SystemMessage(chatTemplate))
 			out = append(out, m)
 			return out, nil
 		}), nil
 	}
 	buildPromptLambda := compose.TransformableLambda[*schema.Message, []*schema.Message](buildPromptOps)
 
-	// 9) Graph 编排
+	// 第九步：Graph 编排。与 Chain 不同，Graph 用节点加边的方式显式定义执行拓扑，支持更灵活的并行和分支持逻辑。
 	const (
 		promptNodeKey        = "prompt"
 		chatNodeKey          = "chat"
@@ -196,6 +160,7 @@ func main() {
 		recommendChatNodeKey = "chat_recommend"
 	)
 
+	// 注册节点和边。AddEdge 定义数据流方向，编译时 Graph 会做拓扑排序和类型检查。
 	_ = g.AddChatTemplateNode(promptNodeKey, chatTpl)
 	_ = g.AddChatModelNode(chatNodeKey, chatModel)
 	_ = g.AddToolsNode(toolsNodeKey, toolsNode)
@@ -211,7 +176,7 @@ func main() {
 	_ = g.AddEdge(lambdaPromptNodeKey, recommendChatNodeKey)
 	_ = g.AddEdge(recommendChatNodeKey, compose.END)
 
-	// 10) 编译运行
+	// 编译 Graph，内部做拓扑排序确保 DAG 无环，同时验证上下游类型匹配。
 	runnable, err := g.Compile(ctx)
 	if err != nil {
 		panic(err)

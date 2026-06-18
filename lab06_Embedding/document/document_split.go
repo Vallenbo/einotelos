@@ -1,5 +1,10 @@
 package main
 
+// 手动文档分割演示：用最基础的滑动窗口算法理解分块原理。
+// 虽然生产环境应使用 RecursiveSplitter 等专业组件，
+// 但手动实现能更直观理解 ChunkSize 和 OverlapSize 的工作原理：
+// 步长 = ChunkSize - OverlapSize，每次滑动产生一个包含重叠的新块。
+
 import (
 	"fmt"
 
@@ -8,7 +13,6 @@ import (
 
 func main() {
 
-	// 长文本
 	longText := `
 Go 语言是 Google 开发的一门编程语言。它具有以下特点：
 
@@ -21,13 +25,13 @@ Go 语言是 Google 开发的一门编程语言。它具有以下特点：
 Go 广泛应用于云计算、微服务、DevOps 等领域。
 	`
 
-	// 手动分割文档（简单实现）
 	chunkSize := 100
 	chunkOverlap := 20
 
 	var chunks []*schema.Document
 	textRunes := []rune(longText)
 
+	// 滑动窗口：步长 = chunkSize - chunkOverlap，每个窗口内最后 20 字符会被下一个窗口复用
 	for i := 0; i < len(textRunes); i += chunkSize - chunkOverlap {
 		end := i + chunkSize
 		if end > len(textRunes) {
@@ -48,7 +52,6 @@ Go 广泛应用于云计算、微服务、DevOps 等领域。
 		}
 	}
 
-	// 打印分割结果
 	fmt.Printf("原文长度: %d 字符\\n", len(longText))
 	fmt.Printf("分割成 %d 块\\n\\n", len(chunks))
 

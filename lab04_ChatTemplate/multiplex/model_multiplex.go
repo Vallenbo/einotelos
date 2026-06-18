@@ -11,10 +11,12 @@ import (
 	"github.com/cloudwego/eino/schema"
 )
 
-// PromptTemplate 提示词模板管理
+// PromptTemplates 聚合多场景的提示词模板，通过方法组织使模板定义集中可复用。
+// 设计原因：将不同用途的模板放在同一个类型下，调用方只需一个实例即可访问所有模板。
 type PromptTemplates struct{}
 
-// 翻译助手模板
+// Translator 翻译助手模板。sourceLang 和 targetLang 通过 Sprintf 注入 system prompt，
+// 使同一套模板逻辑支持任意语言对，无需为每种语言写单独模板。
 func (p *PromptTemplates) Translator(sourceLang, targetLang string) prompt.ChatTemplate {
 	return prompt.FromMessages(
 		schema.FString,
@@ -30,7 +32,8 @@ func (p *PromptTemplates) Translator(sourceLang, targetLang string) prompt.ChatT
 	)
 }
 
-// 代码审查模板
+// CodeReviewer 代码审查模板。language 参数注入到 system prompt 和专业回答格式中，
+// 模型收到后会自动带入该语言的最佳实践和编码规范。
 func (p *PromptTemplates) CodeReviewer(language string) prompt.ChatTemplate {
 	return prompt.FromMessages(
 		schema.FString,
@@ -46,7 +49,8 @@ func (p *PromptTemplates) CodeReviewer(language string) prompt.ChatTemplate {
 	)
 }
 
-// 技术面试官模板
+// TechInterviewer 技术面试官模板。position 和 level 双参数让模板能适配不同岗位和级别，
+// 生成的 system prompt 会引导模型用合适的难度提问和评估。
 func (p *PromptTemplates) TechInterviewer(position, level string) prompt.ChatTemplate {
 	return prompt.FromMessages(
 		schema.FString,
@@ -66,7 +70,7 @@ func main() {
 	ctx := context.Background()
 	templates := &PromptTemplates{}
 
-	// 创建 ChatModel
+	// 创建 ChatModel。不同模板复用一个模型实例，避免重复建立连接的开销。
 	chatModel, err := deepseek.NewChatModel(ctx, &deepseek.ChatModelConfig{
 		APIKey:  os.Getenv("DEEPSEEK_API_KEY"),
 		Model:   "deepseek-v4-flash",
@@ -76,7 +80,10 @@ func main() {
 		log.Fatalf("创建模型失败: %v", err)
 	}
 
-	// 示例1: 使用翻译模板
+	// 三个示例共用同一个模型的 Generate 调用，但传入不同模板 Format 生成的消息列表。
+	// 这种"模板切换"模式适用同时提供多种 AI 功能的系统。
+
+	// 示例1: 翻译模板
 	fmt.Println("===== 翻译示例 =====")
 	translatorTemplate := templates.Translator("中文", "英文")
 	messages, _ := translatorTemplate.Format(ctx, map[string]any{
@@ -85,7 +92,7 @@ func main() {
 	response, _ := chatModel.Generate(ctx, messages)
 	fmt.Printf("翻译结果: %s\n\n", response.Content)
 
-	// 示例2: 使用代码审查模板
+	// 示例2: 代码审查模板
 	fmt.Println("===== 代码审查示例 =====")
 	reviewerTemplate := templates.CodeReviewer("Go")
 	messages, _ = reviewerTemplate.Format(ctx, map[string]any{
@@ -97,7 +104,7 @@ func main() {
 	response, _ = chatModel.Generate(ctx, messages)
 	fmt.Printf("审查结果:\n%s\n\n", response.Content)
 
-	// 示例3: 使用面试官模板
+	// 示例3: 面试官模板
 	fmt.Println("===== 面试官示例 =====")
 	interviewerTemplate := templates.TechInterviewer("Go后端开发", "中级")
 	messages, _ = interviewerTemplate.Format(ctx, map[string]any{

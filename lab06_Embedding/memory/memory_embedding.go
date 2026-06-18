@@ -1,5 +1,10 @@
 package main
 
+// 内存向量存储 + RAG 演示：在内存中完成 Embedding、检索和增强生成全流程。
+// 不使用外部向量数据库，适合原型验证和理解 RAG 核心原理。
+// 关键设计：检索结果作为 System Prompt 的上下文注入 LLM，让模型基于知识库回答，
+// 而非依赖自身的训练数据，从而回答模型训练后新增或私有领域的问题。
+
 import (
 	"context"
 	"fmt"
@@ -15,7 +20,6 @@ import (
 func main() {
 	ctx := context.Background()
 
-	// 1. 创建 ARK Embedding 模型
 	embedder, err := ark.NewEmbedder(ctx, &ark.EmbeddingConfig{
 		APIKey: os.Getenv("ARK_API_KEY"),
 		Model:  os.Getenv("ARK_EMBEDDING_MODEL"),
@@ -24,7 +28,7 @@ func main() {
 		log.Fatalf("创建 Embedder 失败: %v", err)
 	}
 
-	// 2. 准备知识库文档
+	// 知识库包含 Go 基础、并发和 Eino 框架三个主题，覆盖不同知识领域
 	docs := []*schema.Document{
 		{
 			Content: "Go 语言由 Google 开发，2009年发布。它是一门静态类型、编译型语言。",
@@ -49,7 +53,7 @@ func main() {
 		},
 	}
 
-	// 3. 向量化所有文档（内存向量存储）
+	// 逐个文档向量化并保存到内存切片（模拟向量数据库的存储过程）
 	fmt.Println("=== 向量化文档 ===")
 	var vectors [][]float64
 	for _, doc := range docs {
@@ -61,17 +65,16 @@ func main() {
 	}
 	fmt.Printf("✅ 成功向量化 %d 个文档\\n\\n", len(vectors))
 
-	// 4. 执行语义检索
+	// 查询与"Go 并发"相关，应检索到第 2 篇文档（Go 并发模型）
 	query := "Go 语言的并发是如何实现的？"
 	fmt.Printf("=== 检索: %s ===\\n", query)
 
-	// 向量化查询
 	queryVec, err := embedder.EmbedStrings(ctx, []string{query})
 	if err != nil {
 		log.Fatalf("查询向量化失败: %v", err)
 	}
 
-	// 计算相似度并排序
+	// 暴力计算所有文档与查询的余弦相似度，取 Top-2
 	type docScore struct {
 		doc   *schema.Document
 		score float64
@@ -83,7 +86,7 @@ func main() {
 		scores = append(scores, docScore{doc: doc, score: similarity})
 	}
 
-	// 简单排序获取 Top 2
+	// 选择排序获取相似度最高的 2 个文档
 	for i := 0; i < len(scores); i++ {
 		for j := i + 1; j < len(scores); j++ {
 			if scores[i].score < scores[j].score {
@@ -97,13 +100,11 @@ func main() {
 		topK = len(scores)
 	}
 
-	// 获取检索到的文档
 	retrievedDocs := make([]*schema.Document, topK)
 	for i := 0; i < topK; i++ {
 		retrievedDocs[i] = scores[i].doc
 	}
 
-	// 显示检索结果
 	fmt.Printf("✅ 检索到 %d 个相关文档:\\n\\n", len(retrievedDocs))
 	for i, doc := range retrievedDocs {
 		fmt.Printf("文档 %d:\\n", i+1)
@@ -111,7 +112,7 @@ func main() {
 		fmt.Printf("  元数据: %v\\n\\n", doc.MetaData)
 	}
 
-	// 5. 使用检索结果增强 LLM 回答（RAG）
+	// 将检索到的文档拼接为 System Message 的上下文，让 LLM 基于事实回答而非猜测
 	chatModel, err := deepseek.NewChatModel(ctx, &deepseek.ChatModelConfig{
 		APIKey:  os.Getenv("DEEPSEEK_API_KEY"),
 		Model:   "deepseek-v4-flash",
@@ -121,7 +122,6 @@ func main() {
 		log.Fatalf("创建 ChatModel 失败: %v", err)
 	}
 
-	// 构建上下文
 	contextStr := ""
 	for _, doc := range retrievedDocs {
 		contextStr += doc.Content + "\\n"
@@ -141,7 +141,8 @@ func main() {
 	fmt.Println(response.Content)
 }
 
-// 计算余弦相似度
+// 余弦相似度衡量两个向量方向的接近程度，取值范围 [-1, 1]，
+// 值越接近 1 表示语义越相似。两个零向量视为完全不相似。
 func cosineSimilarity(a, b []float64) float64 {
 	if len(a) != len(b) {
 		return 0

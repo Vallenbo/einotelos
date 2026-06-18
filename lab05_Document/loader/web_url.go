@@ -1,5 +1,9 @@
 package main
 
+// URL 加载器演示：从 Web 页面（HTTP/HTTPS）获取内容并解析为 Document。
+// 网络内容加载是 RAG 流水线中常见的数据源之一，适合抓取在线文档、博客等。
+// URL Loader 内部默认使用 HTML Parser，自动处理下载和正文提取。
+
 import (
 	"context"
 	"fmt"
@@ -9,32 +13,26 @@ import (
 	"github.com/cloudwego/eino/components/document"
 )
 
-// main
+// main02 避免与同目录下其他 main 冲突
 func main02() {
-	// 创建上下文
 	ctx := context.Background()
 
-	// 创建 URL 加载器
-	// 根据 eino-ext 源码，使用 url.NewLoader 和 url.LoaderConfig
-	// 默认会使用 HTML parser 解析内容
 	loader, err := urlloader.NewLoader(ctx, &urlloader.LoaderConfig{})
 	if err != nil {
 		log.Fatalf("创建加载器失败: %v", err)
 	}
 
-	// 从 URL 加载文档
+	// Source.URI 是 URL 时，Loader 会发起 HTTP GET 请求，再通过内置解析器提取文本
 	docs, err := loader.Load(ctx, document.Source{
-		URI: "https://example.com", // Web URL
+		URI: "https://example.com",
 	})
 	if err != nil {
 		log.Fatalf("加载文档失败: %v", err)
 	}
 
-	// 打印加载的文档
 	fmt.Printf("加载了 %d 个文档\\n", len(docs))
 	for i, doc := range docs {
 		fmt.Printf("\\n=== 文档 %d ===\\n", i+1)
-		// 只打印前 200 个字符，避免输出过长
 		content := doc.Content
 		if len(content) > 200 {
 			content = content[:200] + "..."

@@ -10,9 +10,12 @@ import (
 	"github.com/cloudwego/eino/schema"
 )
 
-// WeatherTool 天气查询工具
+// WeatherTool 实现了 Eino tool.BaseTool 接口的天气查询工具。
+// 使用硬编码数据而非真实 API，是为了聚焦演示 tool 接口的实现模式，
+// 避免被第三方 API 认证、限流等细节分散注意力。
 type WeatherTool struct {
-	// 模拟的天气数据
+	// 硬编码天气数据表，模拟外部 API 的返回结构。
+	// 生产环境中应替换为真实天气 API 调用，并添加缓存层减少外部请求。
 	weatherData map[string]map[string]string
 }
 
@@ -74,7 +77,8 @@ func (t *WeatherTool) InvokableRun(ctx context.Context, argumentsInJSON string, 
 		return string(resultJSON), nil
 	}
 
-	// 返回天气信息
+	// InvokableRun 的返回值必须是 JSON 字符串，以便 Agent 统一解析。
+	// 选择 JSON 格式而非纯文本，是因为工具调用链中需要结构化的数据传递。
 	resultJSON, err := json.Marshal(weather)
 	if err != nil {
 		return "", err

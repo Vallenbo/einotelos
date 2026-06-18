@@ -1,5 +1,9 @@
 package main
 
+// Markdown 标题分割演示：利用 Markdown 自身的标题层级（#/##/###）作为自然分界点切分文档。
+// 不同于按字符数切分，标题分割能保证每个分块对应一个完整的语义小节，
+// 并且将标题结构提取到元数据中，便于下游检索理解文档的层次关系。
+
 import (
 	"context"
 	"fmt"
@@ -10,28 +14,24 @@ import (
 )
 
 func main() {
-	// 创建上下文
 	ctx := context.Background()
 
-	// 创建 Markdown 标题分割器
-	// Headers: 指定要识别的标题标记及其在元数据中的名称
-	//   - 键：标题标记（如 "#", "##", "###"），只能由 '#' 组成
-	//   - 值：在文档元数据中的字段名
-	// TrimHeaders: 是否在结果中移除标题行（false: 保留标题，true: 移除标题）
-	// 注意：Markdown 分割器是基于标题结构分割的，不支持 ChunkSize 和 ChunkOverlap
+	// 标题分割器不依赖 ChunkSize，而是以标题为边界
+	// Headers 映射将 Markdown 标记映射为元数据字段名，检索时可据此定位到具体层级
+	// TrimHeaders=false：保留标题行在内容中，让 LLM 能读到完整的章节上下文
 	splitter, err := markdown.NewHeaderSplitter(ctx, &markdown.HeaderConfig{
 		Headers: map[string]string{
-			"#":   "title",      // 一级标题
-			"##":  "section",    // 二级标题
-			"###": "subsection", // 三级标题
+			"#":   "title",
+			"##":  "section",
+			"###": "subsection",
 		},
-		TrimHeaders: false, // 保留标题行
+		TrimHeaders: false,
 	})
 	if err != nil {
 		log.Fatalf("创建分割器失败: %v", err)
 	}
 
-	// Markdown 文档
+	// 嵌套标题结构的 Markdown 文档，用于验证分割器能否按标题层级正确分离
 	markdownContent := `
 # Go 语言简介
 
@@ -57,13 +57,11 @@ Go 广泛应用于云计算、微服务、DevOps 等领域。
 		},
 	}
 
-	// 分割文档
 	chunks, err := splitter.Transform(ctx, []*schema.Document{doc})
 	if err != nil {
 		log.Fatalf("分割文档失败: %v", err)
 	}
 
-	// 打印分割结果
 	fmt.Printf("原文长度: %d 字符\\n", len(markdownContent))
 	fmt.Printf("分割成 %d 块\\n\\n", len(chunks))
 

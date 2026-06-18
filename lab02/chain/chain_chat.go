@@ -13,39 +13,43 @@ import (
 	"github.com/cloudwego/eino/schema"
 )
 
-// 工具入参
+// playerInfoRequest 定义工具需要的入参。工具函数要求入参为结构体，便于 JSON schema 自动推导和校验。
 type playerInfoRequest struct {
 	Name  string `json:"name"`
 	Email string `json:"email"`
 }
 
-// 工具出参
+// playerInfoResponse 定义查询用户篮球信息的出参。字段标记 json 标签确保工具返回的 schema 与模型理解一致。
 type playerInfoResponse struct {
 	Name        string `json:"name"`
 	Email       string `json:"email"`
-	Role        string `json:"role"`         // 后卫/锋线/中锋/教练/爱好者
-	HeightCM    int    `json:"height_cm"`    // 身高
-	WeightKG    int    `json:"weight_kg"`    // 体重
-	PlayStyle   string `json:"play_style"`   // 风格
-	WeeklyHours int    `json:"weekly_hours"` // 每周训练/打球时长
+	Role        string `json:"role"`         // 位置：后卫/锋线/中锋/教练/爱好者，模型根据此字段做位置建议
+	HeightCM    int    `json:"height_cm"`    // 身高（cm），用于评估适合的场上位置和打法
+	WeightKG    int    `json:"weight_kg"`    // 体重（kg），与身高结合判断体型优势
+	PlayStyle   string `json:"play_style"`   // 打球风格描述，模型据此匹配合适的训练方案
+	WeeklyHours int    `json:"weekly_hours"` // 每周训练时长，用于制定切合实际的训练计划
 }
 
 func main() {
 	ctx := context.Background()
 
-	// 1) 篮球主题：ChatTemplate
-	systemTpl := `你是一名篮球教练与比赛分析师。你需要结合用户的基本信息与训练习惯，
+	// 创建 Chain 编排示例：展示如何用串联方式组织 "模板->模型->工具->模型" 的多步推理流程。
+
+	// 第一步：定义 ChatTemplate，作为第一轮对话的 system prompt。ChatTemplate 支持占位符变量，
+	// 运行时自动替换，可以动态拼接不同用户的会话历史。
+	systemPrompt := `你是一名篮球教练与比赛分析师。你需要结合用户的基本信息与训练习惯，
 使用 player_info 工具补全信息，然后给出适合他的训练计划/位置建议/一套简单战术建议。
 注意：邮箱必须出现，用于查询信息。`
 
 	chatTpl := prompt.FromMessages(schema.FString,
-		schema.SystemMessage(systemTpl),
+		schema.SystemMessage(systemPrompt),
 		schema.MessagesPlaceholder("histories", true),
 		schema.UserMessage("{user_query}"),
 	)
 
-	// 2) 推荐模板（工具回来的信息 + 固定“篮球知识库/规则”）
-	recommendTpl := `
+	// 第二步：定义第二轮对话使用的推荐模板。工具返回结构化信息后，用这个模板引导模型生成最终建议。
+	// 将模板与业务逻辑（工具调用）分离，便于独立维护和调整输出格式。
+	chatTemplate := `
 你是一名篮球教练与比赛分析师。请结合工具返回的用户信息，为用户输出建议，要求具体、可执行。
 
 --- 训练资源（可选方案库）---
@@ -76,22 +80,23 @@ func main() {
 
 `
 
-	// 3) 创建 DeepSeek ChatModel（从环境变量取 key）
+	// 第三步：创建 DeepSeek ChatModel 实例。提前检查环境变量是否设置，避免运行时因空 Key 报错难以排查。
 	apiKey := os.Getenv("DEEPSEEK_API_KEY")
 	if apiKey == "" {
 		log.Fatal("缺少环境变量 DEEPSEEK_API_KEY")
 	}
 
 	chatModel, err := deepseek.NewChatModel(ctx, &deepseek.ChatModelConfig{
-		APIKey:  os.Getenv("DEEPSEEK_API_KEY"),      // 获取环境变量中的 APIKey 配置
-		Model:   "deepseek-v4-flash",                // 指定使用的模型名称
-		BaseURL: "https://ai-chat.uimpcloud.com/v1", // 自选的 API 服务器地址
+		APIKey:  os.Getenv("DEEPSEEK_API_KEY"),      // 从环境变量读取 Key，防止硬编码导致密钥泄露
+		Model:   "deepseek-v4-flash",                // 显式指定模型名，避免依赖服务端默认值导致行为不一致
+		BaseURL: "https://ai-chat.uimpcloud.com/v1", // 自定义 API 地址，方便切换服务商或使用代理环境
 	})
 	if err != nil {
 		log.Fatalf("创建 DeepSeek ChatModel 失败: %v", err)
 	}
 
-	// 4) 创建工具：player_info（示例 mock：实际接你们的用户系统即可）
+	// 第四步：创建工具 player_info。使用 utils.NewTool 将 Go 函数包装为 LLM 可调用的 Tool，
+	// 模型通过 tool_calls 调用它来获取外部数据，扩展 LLM 的知识边界。
 	playerInfoTool := utils.NewTool(
 		&schema.ToolInfo{
 			Name: "player_info",
@@ -107,7 +112,7 @@ func main() {
 				},
 			}),
 		},
-		// mock 实现方式
+		// mock 实现方式：此处用固定返回值模拟真实数据库查询。实际开发中应替换为 RPC/DB 调用。
 		func(ctx context.Context, input *playerInfoRequest) (output *playerInfoResponse, err error) {
 			// demo：按邮箱域名/名字随便 mock，一般你会改成查数据库/服务
 			return &playerInfoResponse{
@@ -122,7 +127,8 @@ func main() {
 		},
 	)
 
-	// 5) 绑定工具到模型（让模型能发 tool_calls）
+	// 第五步：将工具信息注册到模型。BindTools 告诉模型"你可以调用这些工具"，
+	// 模型在需要外部数据时会生成 tool_calls，而非凭空编造回复。
 	info, err := playerInfoTool.Info(ctx)
 	if err != nil {
 		panic(err)
@@ -131,7 +137,7 @@ func main() {
 		panic(err)
 	}
 
-	// 6) ToolsNode
+	// 第六步：创建 ToolsNode 节点，负责接收模型输出的 tool_calls、执行工具、并将结果传回流水线。
 	toolsNode, err := compose.NewToolNode(ctx, &compose.ToolsNodeConfig{
 		Tools: []tool.BaseTool{playerInfoTool},
 	})
@@ -139,55 +145,56 @@ func main() {
 		panic(err)
 	}
 
-	// 7) lambda：从 toolsNode 输出中提取“工具返回内容”，转成普通 user 文本（避免 role=tool）
+	// 第七步：定义 Lambda 节点，将 ToolsNode 输出的 []*schema.Message 转为 user Message。
+	// 原因是第二轮 ChatModel 无法消费 role=tool 的消息（部分 API 报 400），
+	// 需要将工具结果"伪装"成 user 消息才能正常输入第二轮模型。
 	toolToTextOps := func(
 		ctx context.Context,
 		input *schema.StreamReader[[]*schema.Message],
 	) (output *schema.StreamReader[*schema.Message], err error) {
 		return schema.StreamReaderWithConvert(input, func(msgs []*schema.Message) (*schema.Message, error) {
-			// 从 toolsNode 输出里找 role=tool 的消息，把它的 Content 摘出来
-			// 注意：不同版本 schema.Message 里 role 字段名可能不同（Role/MessageType），下面按常见 Role 写
+			// 从 ToolsNode 输出中过滤 role=tool 的消息内容。ToolsNode 可能输出多种角色，只提取工具返回的数据部分。
 			var toolContents []string
 			for _, m := range msgs {
 				if m == nil {
 					continue
 				}
-				if m.Role == "tool" { // <- 如果你编译报错，说明字段名不对，见下方“字段不一致怎么办”
+				if m.Role == "tool" {
 					toolContents = append(toolContents, m.Content)
 				}
 			}
 
-			// 没找到 tool 内容也没关系，给一个兜底文本，避免空
+			// 兜底占位文本，避免模型收到空消息产生异常行为
 			text := "工具未返回有效信息。"
 			if len(toolContents) > 0 {
-				// 多个工具结果就拼起来
+				// 多个工具结果逐条拼接，保证信息完整
 				text = "工具返回的用户信息如下：\n" + "- " + toolContents[0]
 				for i := 1; i < len(toolContents); i++ {
 					text += "\n- " + toolContents[i]
 				}
 			}
 
-			// 这里返回一个“普通 user 消息”，后面再拼 recommendTpl
+			// 返回 user 角色而非 tool 角色，后续节点才能正确处理
 			return schema.UserMessage(text), nil
 		}), nil
 	}
 	lambdaToolToText := compose.TransformableLambda[[]*schema.Message, *schema.Message](toolToTextOps)
 
-	// 8) lambda：构造第二次模型的输入：system(recommendTpl) + user(工具结果文本)
+	// 第八步：将工具结果与推荐模板合并为第二轮模型的输入。结构：system(模板规则 + 方案库) + user(工具返回的用户数据)，信息分层清晰。
 	promptTransformOps := func(
 		ctx context.Context,
 		input *schema.StreamReader[*schema.Message],
 	) (output *schema.StreamReader[[]*schema.Message], err error) {
 		return schema.StreamReaderWithConvert(input, func(m *schema.Message) ([]*schema.Message, error) {
 			out := make([]*schema.Message, 0, 2)
-			out = append(out, schema.SystemMessage(recommendTpl))
+			out = append(out, schema.SystemMessage(chatTemplate))
 			out = append(out, m)
 			return out, nil
 		}), nil
 	}
 	lambdaPrompt := compose.TransformableLambda[*schema.Message, []*schema.Message](promptTransformOps)
 
-	// 9) Chain 编排：template -> chat -> tools -> lambda -> lambdaPrompt -> chat
+	// 第九步：Chain 编排，将所有节点串联成一条流水线。执行顺序：模板替换 -> 第一轮推理 -> 工具调用 -> 结果转换 -> 模板拼接 -> 第二轮推理。
 	chain := compose.NewChain[map[string]any, *schema.Message]()
 	chain.
 		AppendChatTemplate(chatTpl).
@@ -197,7 +204,7 @@ func main() {
 		AppendLambda(lambdaPrompt).
 		AppendChatModel(chatModel)
 
-	// 10) 编译运行
+	// 编译 Chain，内部做拓扑验证和类型检查，确保上下游类型匹配。
 	runnable, err := chain.Compile(ctx)
 	if err != nil {
 		panic(err)
@@ -220,7 +227,7 @@ func main() {
 		println(output.Content)
 	}
 
-	// 可选：token 用量（如果 deepseek 的 response meta 有 usage）
+	// 可选输出 Token 用量，便于成本评估和对比调优
 	if output.ResponseMeta != nil && output.ResponseMeta.Usage != nil {
 		println("\nToken 使用统计:")
 		println("  输入 Token:", int(output.ResponseMeta.Usage.PromptTokens))

@@ -1,5 +1,10 @@
 package main
 
+// 流式 Lambda 演示：将输入字符串按单词拆分后逐个流式输出。
+// 流式处理适合 LLM 流式回答、大文件逐行处理等场景，
+// 通过 schema.Pipe（Go channel 的封装）连接生产者 goroutine 和消费者，
+// 实现发送端与接收端的异步解耦。
+
 import (
 	"context"
 	"fmt"
@@ -13,12 +18,12 @@ import (
 func main() {
 	ctx := context.Background()
 
-	// 1. 定义 Lambda：string → *schema.StreamReader[string]
+	// StreamableLambda 返回 StreamReader，而非直接返回结果
+	// 内部用 goroutine 异步写入数据，让调用方通过 Recv() 按需消费
 	lambda := compose.StreamableLambda(
 		func(ctx context.Context, input string) (*schema.StreamReader[string], error) {
 			words := strings.Fields(input)
 
-			// 用 Pipe 创建一个可写的 StreamWriter 和只读的 StreamReader
 			sr, sw := schema.Pipe[string](0)
 
 			go func() {
@@ -28,12 +33,12 @@ func main() {
 					case <-ctx.Done():
 						return
 					default:
-						// Send 返回 true 说明下游已经关闭，不需要再写了
+						// Send 返回 true 表示下游已关闭，停止写入避免 goroutine 泄漏
 						closed := sw.Send(w, nil)
 						if closed {
 							return
 						}
-						time.Sleep(200 * time.Millisecond) // 模拟流式延迟
+						time.Sleep(200 * time.Millisecond)
 					}
 				}
 			}()
@@ -42,16 +47,15 @@ func main() {
 		},
 	)
 
-	// 2. 放到 Chain 里
-	chain := compose.NewChain[string, string]() // Stream 模式下 output 类型是流里的元素类型
+	chain := compose.NewChain[string, string]()
 	chain.AppendLambda(lambda)
 
-	// 3. 编译 runner，用 runner.Stream 获取流
 	runner, err := chain.Compile(ctx)
 	if err != nil {
 		panic(err)
 	}
 
+	// Stream 方法触发执行并返回可迭代的流，调用方逐块处理而非等待完整结果
 	stream, err := runner.Stream(ctx, "Eino Lambda makes custom logic easy")
 	if err != nil {
 		panic(err)

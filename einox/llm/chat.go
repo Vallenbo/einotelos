@@ -1,0 +1,55 @@
+package llm
+
+import (
+	"context"
+
+	"github.com/cloudwego/eino/components/model"
+	"github.com/cloudwego/eino/schema"
+
+	"github.com/NuyoahCh/einotelos/einox/config"
+)
+
+// ChatModel 是 ARKChatModel 的门面封装。
+// 为什么需要门面：
+// 1. 统一构造入口：server 层只需调用 NewChatModel 即可获得可用实例
+// 2. 隐藏实现细节：server 层不需要关心底层用的是 ARK、OpenAI 还是其他提供商
+// 3. Inner() 方法供 workflow 包获取原始 model.ChatModel 接口（Eino 的 compose.Chain/Graph 需要）
+type ChatModel struct {
+	inner  model.ChatModel
+	config *config.ARKConfig
+}
+
+// NewChatModel 创建 ChatModel 门面实例。
+// 内部使用 ARKChatModel 作为实际实现。
+func NewChatModel(ctx context.Context, cfg *config.ARKConfig) (*ChatModel, error) {
+	chatModel, err := NewARKChatModel(ctx, cfg)
+	if err != nil {
+		return nil, err
+	}
+	return &ChatModel{
+		inner:  chatModel,
+		config: cfg,
+	}, nil
+}
+
+// Generate 生成响应。
+func (m *ChatModel) Generate(ctx context.Context, messages []*schema.Message, opts ...model.Option) (*schema.Message, error) {
+	return m.inner.Generate(ctx, messages, opts...)
+}
+
+// Stream 流式生成。
+func (m *ChatModel) Stream(ctx context.Context, messages []*schema.Message, opts ...model.Option) (*schema.StreamReader[*schema.Message], error) {
+	return m.inner.Stream(ctx, messages, opts...)
+}
+
+// BindTools 绑定工具。
+func (m *ChatModel) BindTools(tools []*schema.ToolInfo) error {
+	return m.inner.BindTools(tools)
+}
+
+// Inner 获取内部的 model.ChatModel 实例。
+// workflow 包需要通过此方法拿到原始接口，才能传给 Eino 的 compose.Chain / compose.Graph。
+// 这是门面模式的常见折衷：对外暴露统一入口，对内提供灵活访问。
+func (m *ChatModel) Inner() model.ChatModel {
+	return m.inner
+}

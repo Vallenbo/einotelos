@@ -1,5 +1,9 @@
 package main
 
+// HTML 解析器演示：从 HTML 中提取正文文本及其元数据（标题、描述、语言等）。
+// Web 页面包含大量标签、脚本、样式等非内容噪音，直接使用会影响 embedding 质量。
+// HTML Parser 通过选择器定位内容区域，并自动解析 <head> 中的元数据，保留文档的语义上下文。
+
 import (
 	"context"
 	"fmt"
@@ -10,23 +14,20 @@ import (
 	"github.com/cloudwego/eino/components/document/parser"
 )
 
-// main
+// main02 避免与同目录下其他 main 冲突
 func main02() {
-	// 创建上下文
 	ctx := context.Background()
 
-	// 创建 HTML 解析器
-	// 根据 eino-ext 源码，使用 NewParser 和 Config（不是 ParserConfig）
-	// Selector 可选：指定要提取的内容选择器，例如 "body" 表示只提取 <body> 标签的内容
-	// 如果不指定 Selector，会提取整个文档的内容
+	// BodySelector 告知解析器只提取 <body> 内的文本，跳过 <head>/<script>/<style>
+	// 不指定 Selector 则会提取全部文本，可能包含大量非内容元素
 	htmlParser, err := htmlparser.NewParser(ctx, &htmlparser.Config{
-		Selector: &htmlparser.BodySelector, // 可选：只提取 body 标签的内容
+		Selector: &htmlparser.BodySelector,
 	})
 	if err != nil {
 		log.Fatalf("创建 HTML 解析器失败: %v", err)
 	}
 
-	// HTML 内容
+	// HTML 内容包含 <title>、<meta> 描述、<body> 正文，用于验证元数据提取和正文过滤
 	htmlContent := `
 	<html lang="zh-CN">
 		<head>
@@ -45,21 +46,19 @@ func main02() {
 	</html>
 	`
 
-	// 解析 HTML
 	reader := strings.NewReader(htmlContent)
 	docs, err := htmlParser.Parse(ctx, reader, parser.WithURI("https://example.com/page.html"))
 	if err != nil {
 		log.Fatalf("解析 HTML 失败: %v", err)
 	}
 
-	// 打印解析结果
 	fmt.Printf("解析了 %d 个文档\\n", len(docs))
 	for i, doc := range docs {
 		fmt.Printf("\\n=== 文档 %d ===\\n", i+1)
 		fmt.Printf("内容: %s\\n", doc.Content)
 		fmt.Printf("元数据: %v\\n", doc.MetaData)
 
-		// 打印一些常见的元数据字段
+		// 从元数据中读取从 <head> 提取的文档属性，便于后续按标题/描述/语言检索过滤
 		if title, ok := doc.MetaData[htmlparser.MetaKeyTitle].(string); ok {
 			fmt.Printf("标题: %s\\n", title)
 		}

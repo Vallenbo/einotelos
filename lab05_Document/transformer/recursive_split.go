@@ -1,5 +1,9 @@
 package main
 
+// 递归字符分割演示：按优先级递降的分隔符列表递归地切分文档，直到每块不超过 ChunkSize。
+// 适合处理层级结构化文本（如章节 > 段落 > 句子），先尝试按段落切，段落太长再按句子切。
+// OverlapSize 让相邻块保留部分重叠，避免关键上下文恰好落在切分边界上丢失。
+
 import (
 	"context"
 	"fmt"
@@ -9,27 +13,25 @@ import (
 	"github.com/cloudwego/eino/schema"
 )
 
-// main
+// main01 避免与同目录下其他 main 冲突
 func main01() {
-	// 创建上下文
 	ctx := context.Background()
 
-	// 创建递归字符分割器
-	// ChunkSize: 每个块的最大字符数
-	// OverlapSize: 块之间的重叠字符数（用于保持上下文连续性）
-	// Separators: 分隔符列表，按优先级顺序使用（默认：["\\n", ".", "?", "!"]）
-	// KeepType: 分隔符保留方式（KeepTypeNone: 丢弃，KeepTypeStart: 保留在开头，KeepTypeEnd: 保留在结尾）
+	// 创建递归分割器
+	// ChunkSize=500：LLM 上下文窗口有限，块过大会浪费 token 且超出 embedding 模型的最大输入长度
+	// OverlapSize=50：相邻块之间共享 50 字符，确保被切断的句子能在下一块找回上文
+	// KeepType=None：分割后丢弃分隔符本身，避免污染语义（分隔符是结构标记而非内容）
 	splitter, err := recursive.NewSplitter(ctx, &recursive.Config{
-		ChunkSize:   500,                            // 每个块最多 500 个字符
-		OverlapSize: 50,                             // 块之间重叠 50 个字符
-		Separators:  []string{"\\n", ".", "?", "!"}, // 分隔符列表（可选，默认值）
-		KeepType:    recursive.KeepTypeNone,         // 丢弃分隔符
+		ChunkSize:   500,
+		OverlapSize: 50,
+		Separators:  []string{"\\n", ".", "?", "!"},
+		KeepType:    recursive.KeepTypeNone,
 	})
 	if err != nil {
 		log.Fatalf("创建分割器失败: %v", err)
 	}
 
-	// 创建长文档
+	// 长文本包含多个独立主题段落，模拟实际 RAG 场景中的知识库文档
 	longText := `
 	Go 语言是 Google 开发的一门编程语言。它具有以下特点：
 
@@ -55,13 +57,11 @@ func main01() {
 		},
 	}
 
-	// 分割文档
 	chunks, err := splitter.Transform(ctx, []*schema.Document{doc})
 	if err != nil {
 		log.Fatalf("分割文档失败: %v", err)
 	}
 
-	// 打印分割结果
 	fmt.Printf("原文长度: %d 字符\\n", len(longText))
 	fmt.Printf("分割成 %d 块\\n\\n", len(chunks))
 

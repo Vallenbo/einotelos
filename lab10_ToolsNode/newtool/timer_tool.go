@@ -36,7 +36,8 @@ func GetCurrentTime(ctx context.Context, params *TimeParams) (*TimeResult, error
 func main() {
 	ctx := context.Background()
 
-	// 使用 utils.NewTool 将函数封装为工具
+	// utils.NewTool 将普通函数自动包装为 tool.BaseTool，省去手动实现 Info / InvokableRun 的样板代码。
+	// 适合简单工具；复杂场景（需维持状态或自定义错误处理）仍应走接口方式。
 	timeTool := utils.NewTool(&schema.ToolInfo{
 		Name: "get_current_time",
 		Desc: "获取当前时间",
@@ -49,12 +50,12 @@ func main() {
 		}),
 	}, GetCurrentTime)
 
-	// 测试工具
+	// 验证不同时间格式的输出是否符合预期，确保 Agent 使用时能得到正确的格式化字符串。
 	testFormats := []string{"date", "time", "datetime", ""}
 	for _, format := range testFormats {
 		params := TimeParams{Format: format}
 		b, _ := json.Marshal(params)
-		// 工具执行
+		// InvokableRun 是 Eino tool 的标准执行入口，接收序列化的 JSON 参数。
 		outputJSON, err := timeTool.InvokableRun(ctx, string(b))
 		if err != nil {
 			log.Printf("执行失败: %v", err)

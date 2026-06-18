@@ -1,4 +1,8 @@
-// Package tools 提供工具组件
+// Package tools 提供 LLM 可调用的工具（Function Calling）。
+// 每个工具实现 Eino 的 tool.BaseTool 接口，包含工具描述（Info）和执行逻辑（InvokableRun）。
+// 这里演示了两种实现风格：
+// 1. 手动实现接口（CalculatorTool、WeatherTool）—— 适合复杂工具
+// 2. 使用 utils.NewTool 快捷方式（TimeTool、SearchTool）—— 适合简单工具
 package tools
 
 import (
@@ -15,7 +19,9 @@ import (
 	"github.com/cloudwego/eino/schema"
 )
 
-// CalculatorTool 计算器工具
+// CalculatorTool 计算器工具。
+// 支持基本四则运算、sqrt、pow。
+// 为什么自己实现表达式求值而不引入第三方库：减少依赖，且教学目的下代码清晰更重要。
 type CalculatorTool struct{}
 
 type CalculatorParams struct {
@@ -59,12 +65,13 @@ func (t *CalculatorTool) InvokableRun(ctx context.Context, argumentsInJSON strin
 	return string(b), nil
 }
 
-// evaluateExpression 简单的表达式求值
+// evaluateExpression 简单的表达式求值器。
+// 仅用于教学演示，不支持运算符优先级和括号嵌套。
+// 从右向左扫描运算符，保证减法/除法的顺序正确（如 "10 - 3" 先找到 "-"）。
 func evaluateExpression(expr string) (float64, error) {
 	expr = strings.TrimSpace(expr)
 	expr = strings.ToLower(expr)
 
-	// 处理 sqrt
 	if strings.HasPrefix(expr, "sqrt(") && strings.HasSuffix(expr, ")") {
 		inner := expr[5 : len(expr)-1]
 		val, err := strconv.ParseFloat(inner, 64)
@@ -74,7 +81,6 @@ func evaluateExpression(expr string) (float64, error) {
 		return math.Sqrt(val), nil
 	}
 
-	// 处理 pow
 	if strings.HasPrefix(expr, "pow(") && strings.HasSuffix(expr, ")") {
 		inner := expr[4 : len(expr)-1]
 		parts := strings.Split(inner, ",")
@@ -92,7 +98,6 @@ func evaluateExpression(expr string) (float64, error) {
 		return math.Pow(base, exp), nil
 	}
 
-	// 处理基本运算
 	for _, op := range []string{"+", "-", "*", "/"} {
 		if idx := strings.LastIndex(expr, op); idx > 0 {
 			left, err := strconv.ParseFloat(strings.TrimSpace(expr[:idx]), 64)
@@ -120,11 +125,12 @@ func evaluateExpression(expr string) (float64, error) {
 		}
 	}
 
-	// 尝试直接解析为数字
 	return strconv.ParseFloat(expr, 64)
 }
 
-// WeatherTool 天气查询工具
+// WeatherTool 天气查询工具（模拟数据）。
+// 演示手动实现 tool.BaseTool 接口的第二种风格。
+// 实际使用时替换为真实天气 API 调用。
 type WeatherTool struct {
 	data map[string]map[string]string
 }
@@ -176,7 +182,9 @@ func (t *WeatherTool) InvokableRun(ctx context.Context, argumentsInJSON string, 
 	return string(b), nil
 }
 
-// TimeTool 时间工具
+// TimeTool 时间工具。
+// 使用 utils.NewTool 快捷方式创建，演示第二种实现风格。
+// 支持自定义时间格式和时区。
 type TimeParams struct {
 	Format   string `json:"format"`
 	Timezone string `json:"timezone"`
@@ -233,7 +241,9 @@ func NewTimeTool() tool.BaseTool {
 	)
 }
 
-// SearchTool 搜索工具（模拟）
+// SearchTool 搜索工具（模拟）。
+// 与 TimeTool 一样使用 utils.NewTool 快捷方式。
+// 标记为"模拟"避免用户误以为有真实搜索能力。
 type SearchParams struct {
 	Query string `json:"query"`
 	Limit int    `json:"limit"`
@@ -268,7 +278,6 @@ func NewSearchTool() tool.BaseTool {
 			}),
 		},
 		func(ctx context.Context, params *SearchParams) (*SearchResult, error) {
-			// 模拟搜索结果
 			limit := params.Limit
 			if limit <= 0 {
 				limit = 3
@@ -304,7 +313,8 @@ func NewSearchTool() tool.BaseTool {
 	)
 }
 
-// GetAllTools 获取所有工具
+// GetAllTools 返回所有可用工具列表。
+// 供 server 层注册到 ChatModel 和 ToolsNode 使用。
 func GetAllTools() []tool.BaseTool {
 	return []tool.BaseTool{
 		&CalculatorTool{},
@@ -314,7 +324,8 @@ func GetAllTools() []tool.BaseTool {
 	}
 }
 
-// GetToolInfos 获取所有工具信息
+// GetToolInfos 获取所有工具的 ToolInfo 描述。
+// ToolInfo 描述了工具的名称、用途和参数，LLM 根据这些信息决定何时调用哪个工具。
 func GetToolInfos(ctx context.Context, tools []tool.BaseTool) ([]*schema.ToolInfo, error) {
 	infos := make([]*schema.ToolInfo, 0, len(tools))
 	for _, t := range tools {

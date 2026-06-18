@@ -1,5 +1,9 @@
 package main
 
+// 本地文件加载器演示：从文件系统读取文件并解析为 Document。
+// 本地加载是 RAG 管线的数据入口之一，FileLoader 根据文件扩展名自动选择解析器，
+// 并将文件名、扩展名、源路径等上下文信息写入 MetaData，便于后续过滤和溯源。
+
 import (
 	"context"
 	"fmt"
@@ -9,37 +13,31 @@ import (
 	"github.com/cloudwego/eino/components/document"
 )
 
-// main
+// main01 避免与同目录下其他 main 冲突
 func main01() {
-	// 创建上下文
 	ctx := context.Background()
 
-	// 创建本地文件加载器
-	// 根据 eino-ext 源码，使用 NewFileLoader 和 FileLoaderConfig
-	loader, err := fileloader.NewFileLoader(ctx, &fileloader.FileLoaderConfig{
-		// UseNameAsID: true, // 可选：使用文件名作为文档 ID
-	})
+	// UseNameAsID 设为 true 时，Loader 自动以文件名为文档 ID，便于去重和引用
+	loader, err := fileloader.NewFileLoader(ctx, &fileloader.FileLoaderConfig{})
 	if err != nil {
 		log.Fatalf("创建加载器失败: %v", err)
 	}
 
-	// 加载文档
-	// Source.URI 应该是文件的绝对路径或相对路径
+	// URI 支持相对路径和绝对路径，Loader 会自动解析并读取文件内容
 	docs, err := loader.Load(ctx, document.Source{
-		URI: "./testdata/sample.txt", // 文件路径
+		URI: "./testdata/sample.txt",
 	})
 	if err != nil {
 		log.Fatalf("加载文档失败: %v", err)
 	}
 
-	// 打印加载的文档
 	fmt.Printf("加载了 %d 个文档\\n", len(docs))
 	for i, doc := range docs {
 		fmt.Printf("\\n=== 文档 %d ===\\n", i+1)
 		fmt.Printf("内容: %s\\n", doc.Content)
 		fmt.Printf("元数据: %v\\n", doc.MetaData)
 
-		// 打印一些常见的元数据字段
+		// 元数据字段可用于检索过滤，例如只检索特定扩展名的文档
 		if fileName, ok := doc.MetaData[fileloader.MetaKeyFileName].(string); ok {
 			fmt.Printf("文件名: %s\\n", fileName)
 		}

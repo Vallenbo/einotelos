@@ -1,5 +1,9 @@
 package main
 
+// 火山引擎 VikingDB Indexer 编排示例：将 Indexer 放入 compose.Chain 并使用 Callbacks 监控。
+// 生产环境通常不直接调用 Indexer.Store，而是将其作为 Chain/Graph 的一环，
+// 配合 Callbacks 实现日志、监控、链路追踪等可观测性需求。
+
 import (
 	"context"
 	"fmt"
@@ -21,8 +25,11 @@ func main() {
 	ak := os.Getenv("VIKING_AK")
 	sk := os.Getenv("VIKING_SK")
 
-	collectionName := "eino_test" // 确保你已按官方说明创建好字段和向量维度 :contentReference[oaicite:10]{index=10}
+	collectionName := "eino_test"
 
+	// VikingDB 需要预先创建 collection 并定义好字段和向量维度
+	// UseBuiltin=true 表示由 VikingDB 服务端自动完成向量化，客户端无需额外 Embedding
+	// UseSparse=true 同时启用稀疏向量，提升检索精度（结合稠密向量的混合检索）
 	cfg := &volc_vikingdb.IndexerConfig{
 		Host:       "api-vikingdb.volces.com",
 		Region:     "cn-beijing",
@@ -38,12 +45,11 @@ func main() {
 		AddBatchSize: 10,
 	}
 
-	volcIndexer, err := volc_vikingdb.NewIndexer(ctx, cfg) // 单独使用示例 :contentReference[oaicite:11]{index=11}
+	volcIndexer, err := volc_vikingdb.NewIndexer(ctx, cfg)
 	if err != nil {
 		panic(err)
 	}
 
-	// 1) 准备 docs
 	doc := &schema.Document{
 		ID:      "mock_id_1",
 		Content: "Indexer Lab: store docs with callbacks via compose chain",
@@ -52,7 +58,7 @@ func main() {
 	volc_vikingdb.SetExtraDataTTL(doc, 1000)
 	docs := []*schema.Document{doc}
 
-	// 2) Callback：在 Store 前后观察 input/output（官方示例同款）:contentReference[oaicite:12]{index=12}
+	// Callback 在 Store 前后触发，适合埋点记录：OnStart 记录输入文档数，OnEnd 记录返回的 ID 列表
 	handler := &callbacksHelper.IndexerCallbackHandler{
 		OnStart: func(ctx context.Context, info *callbacks.RunInfo, input *einoIndexer.CallbackInput) context.Context {
 			log.Printf("[Indexer OnStart] docs=%d, first=%q\n", len(input.Docs), input.Docs[0].Content)
@@ -65,9 +71,8 @@ func main() {
 	}
 	helper := callbacksHelper.NewHandlerHelper().Indexer(handler).Handler()
 
-	// 3) 编排：把 Indexer 放进 chain，然后 Invoke
 	chain := compose.NewChain[[]*schema.Document, []string]()
-	chain.AppendIndexer(volcIndexer) // 在编排中使用 :contentReference[oaicite:13]{index=13}
+	chain.AppendIndexer(volcIndexer)
 
 	run, err := chain.Compile(ctx)
 	if err != nil {

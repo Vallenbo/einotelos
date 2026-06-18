@@ -15,42 +15,42 @@ import (
 	"github.com/cloudwego/eino/schema"
 )
 
-// 工具入参
+// playerInfoRequest 定义工具入参。工具函数需要结构体方便 JSON schema 自动推导参数格式。
 type playerInfoRequest struct {
 	Email string `json:"email"`
 	Name  string `json:"name"`
 }
 
-// 工具出参
+// playerInfoResponse 定义查询用户篮球信息的出参。json 标签确保 schema 与字段名一致。
 type playerInfoResponse struct {
 	Name        string `json:"name"`
 	Email       string `json:"email"`
-	Role        string `json:"role"`         // 后卫/锋线/中锋/教练/爱好者
-	HeightCM    int    `json:"height_cm"`    // 身高
-	WeightKG    int    `json:"weight_kg"`    // 体重
-	PlayStyle   string `json:"play_style"`   // 风格
-	WeeklyHours int    `json:"weekly_hours"` // 每周训练/打球时长
+	Role        string `json:"role"`         // 位置：后卫/锋线/中锋/教练/爱好者，模型据此做位置建议
+	HeightCM    int    `json:"height_cm"`    // 身高（cm），用于评估适合的场上位置
+	WeightKG    int    `json:"weight_kg"`    // 体重（kg），与身高结合判断体型优势
+	PlayStyle   string `json:"play_style"`   // 打球风格，模型据此匹配合适的训练方案
+	WeeklyHours int    `json:"weekly_hours"` // 每周训练时长，用于制定切合实际的训练计划
 }
 
 func main() {
 	ctx := context.Background()
 
-	// 创建 Workflow 编排
+	// 创建 Workflow 编排。Workflow 是 Graph 的简化版，强制从 START 到 END 的线性执行，适合串行多步推理。
 	wf := compose.NewWorkflow[map[string]any, *schema.Message]()
 
-	// 1) 系统提示词模板（篮球主题）
-	systemTpl := `你是一名篮球教练与比赛分析师。你需要结合用户的基本信息与训练习惯，
+	// 第一步：定义系统提示词模板。Workflow 中各节点按添加顺序自动连接，无需手动声明边。
+	systemPrompt := `你是一名篮球教练与比赛分析师。你需要结合用户的基本信息与训练习惯，
 使用 player_info API 补全用户画像，然后给出：位置建议、核心技能树、一周训练计划、以及一套简单战术建议。
 注意：邮箱必须出现，用于查询信息。`
 
 	chatTpl := prompt.FromMessages(schema.FString,
-		schema.SystemMessage(systemTpl),
+		schema.SystemMessage(systemPrompt),
 		schema.MessagesPlaceholder("histories", true),
 		schema.UserMessage("{user_query}"),
 	)
 
-	// 2) 推荐模板
-	recommendTpl := `
+	// 第二步：定义第二轮使用的推荐模板。工具返回结构化信息后，用这个模板引导模型生成最终建议。
+	chatTemplate := `
 你是一名篮球教练与比赛分析师。请结合“工具返回的用户信息”，为用户输出建议，要求具体、可执行。
 
 --- 训练资源（可选方案库）---
@@ -80,7 +80,7 @@ func main() {
 4) 给一套战术建议 + 业余局实战注意事项（3条）
 `
 
-	// 3) DeepSeek ChatModel（环境变量取 key）
+	// 第三步：创建 DeepSeek ChatModel。提前检查环境变量，避免空 Key 运行时错误。
 	apiKey := os.Getenv("DEEPSEEK_API_KEY")
 	if apiKey == "" {
 		log.Fatal("缺少环境变量 DEEPSEEK_API_KEY")
@@ -95,7 +95,7 @@ func main() {
 		log.Fatalf("创建 DeepSeek ChatModel 失败: %v", err)
 	}
 
-	// 4) 创建工具：player_info（mock 示例）
+	// 第四步：创建工具 player_info。用固定返回值模拟数据库查询，实际应替换为真实 RPC/DB 调用。
 	playerInfoTool := utils.NewTool(
 		&schema.ToolInfo{
 			Name: "player_info",
@@ -106,7 +106,7 @@ func main() {
 			}),
 		},
 		func(ctx context.Context, input *playerInfoRequest) (*playerInfoResponse, error) {
-			// demo：你可以替换成真实查询
+			// demo：固定返回值模拟真实查询，实际应替换为 RPC/DB 调用
 			return &playerInfoResponse{
 				Name:        input.Name,
 				Email:       input.Email,
@@ -119,7 +119,7 @@ func main() {
 		},
 	)
 
-	// 5) 绑定工具到模型（让模型能发 tool_calls）
+	// 第五步：将工具注册到模型。BindTools 告诉模型可以调用 player_info 获取用户数据。
 	info, err := playerInfoTool.Info(ctx)
 	if err != nil {
 		panic(err)
@@ -128,7 +128,7 @@ func main() {
 		panic(err)
 	}
 
-	// 6) 工具节点
+	// 第六步：创建 ToolsNode 节点，负责执行模型发出的 tool_calls 并返回结果。
 	toolsNode, err := compose.NewToolNode(ctx, &compose.ToolsNodeConfig{
 		Tools: []tool.BaseTool{playerInfoTool},
 	})
@@ -136,7 +136,7 @@ func main() {
 		panic(err)
 	}
 
-	// 7) 转换：把 toolsNode 输出的 []*schema.Message -> 提炼成一个普通 user message（避免 role=tool 进第二次模型）
+	// 第七步：Lambda 节点，将 ToolsNode 输出的工具结果转为 user Message，避免 role=tool 导致第二轮模型调用报错。
 	toolToTextOps := func(
 		ctx context.Context,
 		input *schema.StreamReader[[]*schema.Message],
@@ -146,10 +146,9 @@ func main() {
 				return nil, errors.New("no message")
 			}
 
-			// 不依赖 Role 字段：把内容统一汇总成 JSON 文本
+			// 将工具结果序列化为 JSON 文本，不依赖具体的 Role 字段名，提高跨版本兼容性。
 			type lite struct {
 				Content string `json:"content,omitempty"`
-				// 如果你确认 schema.Message 有 Role 字段，可加上 Role: m.Role
 			}
 			lites := make([]lite, 0, len(msgs))
 			for _, m := range msgs {
@@ -162,13 +161,13 @@ func main() {
 			b, _ := json.MarshalIndent(lites, "", "  ")
 			text := "工具返回的用户信息（汇总）：\n" + string(b)
 
-			// 关键：返回普通 user 消息，而不是 tool 消息
+			// 关键：返回 user 角色消息而非 tool 角色，后续节点才能正确处理
 			return schema.UserMessage(text), nil
 		}), nil
 	}
 	lambdaToolToText := compose.TransformableLambda[[]*schema.Message, *schema.Message](toolToTextOps)
 
-	// 8) 再转换：把 *schema.Message -> []*schema.Message（system recommendTpl + user(工具结果文本)）
+	// 第八步：Lambda 节点，将工具结果与推荐模板合并为第二轮模型输入：system(chatTemplate) + user(工具结果)。
 	promptTransformOps := func(
 		ctx context.Context,
 		input *schema.StreamReader[*schema.Message],
@@ -178,26 +177,24 @@ func main() {
 				return nil, errors.New("nil message")
 			}
 			out := make([]*schema.Message, 0, 2)
-			out = append(out, schema.SystemMessage(recommendTpl))
+			out = append(out, schema.SystemMessage(chatTemplate))
 			out = append(out, m)
 			return out, nil
 		}), nil
 	}
 	lambdaPrompt := compose.TransformableLambda[*schema.Message, []*schema.Message](promptTransformOps)
 
-	// 9) 添加节点到 Workflow
+	// 第九步：添加节点到 Workflow。Workflow 自动按数据流方向连接节点，无需手动声明边。
 	wf.AddChatTemplateNode("prompt", chatTpl).AddInput(compose.START)
 	wf.AddChatModelNode("chat", chatModel).AddInput("prompt")
 	wf.AddToolsNode("tools", toolsNode).AddInput("chat")
 
-	// 注意：这里用新的 lambdaToolToText，替代你原来的“取第一条 message”
 	wf.AddLambdaNode("tool_to_text", lambdaToolToText).AddInput("tools")
-
 	wf.AddLambdaNode("prompt_transform", lambdaPrompt).AddInput("tool_to_text")
 	wf.AddChatModelNode("chat_recommend", chatModel).AddInput("prompt_transform")
 	wf.End().AddInput("chat_recommend")
 
-	// 10) 编译 & 运行
+	// 编译 Workflow，内部做拓扑验证和类型检查。
 	runnable, err := wf.Compile(ctx)
 	if err != nil {
 		panic(err)

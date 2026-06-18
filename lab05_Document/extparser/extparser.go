@@ -1,5 +1,10 @@
 package main
 
+// 扩展解析器（ExtParser）演示：根据文件扩展名自动路由到对应解析器。
+// 生产环境的文档库通常包含多种格式（HTML、PDF、Markdown 等），
+// ExtParser 通过扩展名映射避免了手动判断格式的繁琐，同时支持 FallbackParser
+// 处理未注册的类型（默认回退到 TextParser）。
+
 import (
 	"context"
 	"fmt"
@@ -12,42 +17,40 @@ import (
 )
 
 func main() {
-	// 创建上下文
 	ctx := context.Background()
 
-	// 创建各个解析器
-	// HTML 解析器：使用 Config（不是 ParserConfig）
+	// HTML 和 PDF 解析器使用不同的构造函数（NewParser vs NewPDFParser），
+	// 这是 eino-ext 各组件 API 风格不统一的体现，使用时需查阅对应文档
 	htmlParser, err := htmlparser.NewParser(ctx, &htmlparser.Config{})
 	if err != nil {
 		log.Fatalf("创建 HTML 解析器失败: %v", err)
 	}
 
-	// PDF 解析器：使用 NewPDFParser 和 Config（不是 NewParser 和 ParserConfig）
 	pdfParser, err := pdfparser.NewPDFParser(ctx, &pdfparser.Config{
-		ToPages: false, // 合并所有页面为一个文档
+		ToPages: false,
 	})
 	if err != nil {
 		log.Fatalf("创建 PDF 解析器失败: %v", err)
 	}
 
-	// 创建扩展解析器，注册不同扩展名的解析器
+	// 注册映射：键为扩展名（含点），值为对应解析器实例
+	// 未注册的扩展名（如 .txt）自动使用默认的 TextParser 回退
 	extParser, err := parser.NewExtParser(ctx, &parser.ExtParserConfig{
 		Parsers: map[string]parser.Parser{
-			".html": htmlParser, // HTML 文件使用 HTML 解析器
-			".htm":  htmlParser, // HTM 文件也使用 HTML 解析器
-			".pdf":  pdfParser,  // PDF 文件使用 PDF 解析器
+			".html": htmlParser,
+			".htm":  htmlParser,
+			".pdf":  pdfParser,
 		},
-		// FallbackParser 是可选的，如果不提供，默认使用 TextParser
 	})
 	if err != nil {
 		log.Fatalf("创建扩展解析器失败: %v", err)
 	}
 
-	// 解析不同格式的文件
+	// 故意包含 .txt 文件，观察 FallbackParser 的自动降级行为
 	files := []string{
 		"./testdata/sample.html",
 		"./testdata/sample.pdf",
-		"./testdata/sample.txt", // 没有注册的扩展名，会使用 FallbackParser
+		"./testdata/sample.txt",
 	}
 
 	for _, filePath := range files {
@@ -57,7 +60,7 @@ func main() {
 			continue
 		}
 
-		// 必须使用 WithURI 指定文件路径，ExtParser 需要根据扩展名选择解析器
+		// WithURI 是必需的：ExtParser 从 URI 中提取扩展名来决定使用哪个 Parser
 		docs, err := extParser.Parse(ctx, file, parser.WithURI(filePath))
 		file.Close()
 

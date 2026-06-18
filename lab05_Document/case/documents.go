@@ -1,5 +1,11 @@
 package main
 
+// 文档加载、解析与分割综合示例
+// 完整演示了 RAG 文档处理流水线的三个核心步骤：
+// 1. FileLoader 从本地加载文件（根据扩展名自动选择解析器）
+// 2. 可选的二次解析（如自定义 Selector 过滤 HTML）
+// 3. RecursiveSplitter 分割长文档为适合 embedding 和检索的块
+// 本示例说明 Loader 内部已集成 Parser，多数场景下无需重复解析。
 import (
 	"context"
 	"fmt"
@@ -13,57 +19,47 @@ import (
 )
 
 func main() {
-	// 创建上下文
 	ctx := context.Background()
 
-	// 步骤 1: 创建文档加载器（从本地文件加载）
-	// FileLoaderConfig 可以指定 Parser，如果不指定，默认使用 ExtParser
+	// 不指定 Parser 时 FileLoader 内部使用 ExtParser 根据文件扩展名自动选择解析器
 	fileLoader, err := fileloader.NewFileLoader(ctx, &fileloader.FileLoaderConfig{})
 	if err != nil {
 		log.Fatalf("创建文件加载器失败: %v", err)
 	}
 
-	// 步骤 2: 加载 HTML 文件
 	docs, err := fileLoader.Load(ctx, document.Source{
-		URI: "./testdata/article.html", // 根据实际文件路径修改
+		URI: "./testdata/article.html",
 	})
 	if err != nil {
 		log.Fatalf("加载文档失败: %v", err)
 	}
 	fmt.Printf("加载了 %d 个文档\\n", len(docs))
 
-	// 步骤 3: 创建 HTML 解析器（可选）
-	// 注意：FileLoader 默认已经使用 ExtParser 解析了文件
-	// 如果文件是 HTML 格式，FileLoader 会自动使用 HTML 解析器
-	// 这里我们直接使用 Loader 返回的文档，不需要再次解析
-	// 如果需要自定义解析，可以创建 HTML 解析器：
+	// FileLoader 已自动解析 HTML，这里的 htmlParser 仅用于演示自定义解析场景
+	// 当需要只提取 <body> 而排除导航/页脚时，可用此 Parser 二次处理
 	htmlParser, err := htmlparser.NewParser(ctx, &htmlparser.Config{
-		Selector: &htmlparser.BodySelector, // 只提取 body 标签的内容
+		Selector: &htmlparser.BodySelector,
 	})
 	if err != nil {
 		log.Fatalf("创建 HTML 解析器失败: %v", err)
 	}
 
-	// 步骤 4: 使用 Loader 返回的文档
-	// 注意：FileLoader 已经使用 ExtParser 解析了文件
-	// 如果文件是 HTML 格式，FileLoader 会自动使用 HTML 解析器
-	// 这里我们直接使用 Loader 返回的文档
 	parsedDocs := docs
 	fmt.Printf("解析后得到 %d 个文档\\n", len(parsedDocs))
-	_ = htmlParser // 避免未使用变量的警告（如果需要重新解析，可以使用 htmlParser）
+	_ = htmlParser
 
-	// 步骤 5: 创建文档分割器
+	// ChunkSize=500 是经验和模型输入限制的折中：块太小失去上下文，块太大浪费 token
 	splitter, err := recursive.NewSplitter(ctx, &recursive.Config{
-		ChunkSize:   500,                            // 每个块最多 500 个字符
-		OverlapSize: 50,                             // 块之间重叠 50 个字符
-		Separators:  []string{"\\n", ".", "?", "!"}, // 分隔符列表（可选）
-		KeepType:    recursive.KeepTypeNone,         // 丢弃分隔符
+		ChunkSize:   500,
+		OverlapSize: 50,
+		Separators:  []string{"\\n", ".", "?", "!"},
+		KeepType:    recursive.KeepTypeNone,
 	})
 	if err != nil {
 		log.Fatalf("创建分割器失败: %v", err)
 	}
 
-	// 步骤 6: 分割文档
+	// 对每个解析后的文档逐一分割，合并结果为扁平的分块列表
 	var allChunks []*schema.Document
 	for _, doc := range parsedDocs {
 		chunks, err := splitter.Transform(ctx, []*schema.Document{doc})
@@ -75,7 +71,6 @@ func main() {
 	}
 	fmt.Printf("分割后得到 %d 个文档块\\n\\n", len(allChunks))
 
-	// 步骤 7: 打印结果
 	for i, chunk := range allChunks {
 		fmt.Printf("=== 块 %d ===\\n", i+1)
 		fmt.Printf("内容长度: %d 字符\\n", len(chunk.Content))

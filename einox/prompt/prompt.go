@@ -1,4 +1,10 @@
-// Package prompt 提供提示词模板组件
+// Package prompt 提供预定义的提示词（Prompt）模板。
+// 提示词是 LLM 应用中最关键的"配置"之一——好的提示词能显著提升输出质量。
+// 本包封装了五种常用场景的模板，通过 init() 初始化，调用方直接使用 Templates 结构体即可。
+//
+// 为什么把提示词放在独立包里而不是散落在 handler 中：
+// 1. 集中管理，方便统一修改和版本控制
+// 2. 降低 server 层的复杂度，handler 只关心"用哪个模板"而不关心"模板内容是什么"
 package prompt
 
 import (
@@ -8,22 +14,17 @@ import (
 	"github.com/cloudwego/eino/schema"
 )
 
-// Templates 预定义的提示词模板
+// Templates 预定义的提示词模板集合。
+// 使用 init() 初始化，调用方式：prompt.Templates.GeneralAssistant
 var Templates = struct {
-	// 通用助手
-	GeneralAssistant *prompt.DefaultChatTemplate
-	// 代码助手
-	CodeAssistant *prompt.DefaultChatTemplate
-	// 翻译助手
+	GeneralAssistant     *prompt.DefaultChatTemplate
+	CodeAssistant        *prompt.DefaultChatTemplate
 	TranslationAssistant *prompt.DefaultChatTemplate
-	// RAG 问答
-	RAGAssistant *prompt.DefaultChatTemplate
-	// 工具调用
-	ToolAssistant *prompt.DefaultChatTemplate
+	RAGAssistant         *prompt.DefaultChatTemplate
+	ToolAssistant        *prompt.DefaultChatTemplate
 }{}
 
 func init() {
-	// 通用助手模板
 	Templates.GeneralAssistant = prompt.FromMessages(schema.FString,
 		schema.SystemMessage(`你是一个智能助手，由字节跳动的豆包大模型驱动。
 你的特点：
@@ -37,7 +38,6 @@ func init() {
 		schema.UserMessage("{query}"),
 	)
 
-	// 代码助手模板
 	Templates.CodeAssistant = prompt.FromMessages(schema.FString,
 		schema.SystemMessage(`你是一个专业的编程助手，精通多种编程语言和技术栈。
 你的能力：
@@ -51,7 +51,6 @@ func init() {
 		schema.UserMessage("{query}"),
 	)
 
-	// 翻译助手模板
 	Templates.TranslationAssistant = prompt.FromMessages(schema.FString,
 		schema.SystemMessage(`你是一个专业的翻译助手，精通中英文互译。
 翻译原则：
@@ -65,7 +64,6 @@ func init() {
 		schema.UserMessage("{query}"),
 	)
 
-	// RAG 问答模板
 	Templates.RAGAssistant = prompt.FromMessages(schema.FString,
 		schema.SystemMessage(`你是一个基于知识库的问答助手。请根据提供的参考资料回答用户问题。
 
@@ -83,7 +81,6 @@ func init() {
 		schema.UserMessage("{query}"),
 	)
 
-	// 工具调用模板
 	Templates.ToolAssistant = prompt.FromMessages(schema.FString,
 		schema.SystemMessage(`你是一个智能助手，可以使用各种工具来帮助用户完成任务。
 
@@ -103,7 +100,8 @@ func init() {
 	)
 }
 
-// NewCustomTemplate 创建自定义模板
+// NewCustomTemplate 创建自定义模板的便捷函数。
+// 当预定义模板不满足需求时使用。
 func NewCustomTemplate(systemPrompt string) *prompt.DefaultChatTemplate {
 	return prompt.FromMessages(schema.FString,
 		schema.SystemMessage(systemPrompt),
@@ -112,7 +110,7 @@ func NewCustomTemplate(systemPrompt string) *prompt.DefaultChatTemplate {
 	)
 }
 
-// FormatMessages 格式化消息
+// FormatMessages 格式化消息：将模板和参数合并成完整的消息列表。
 func FormatMessages(ctx context.Context, tpl *prompt.DefaultChatTemplate, query string, history []*schema.Message) ([]*schema.Message, error) {
 	return tpl.Format(ctx, map[string]any{
 		"query":   query,
@@ -120,7 +118,7 @@ func FormatMessages(ctx context.Context, tpl *prompt.DefaultChatTemplate, query 
 	})
 }
 
-// FormatRAGMessages 格式化 RAG 消息
+// FormatRAGMessages 格式化 RAG 消息：在模板中注入检索到的上下文。
 func FormatRAGMessages(ctx context.Context, query string, context string, history []*schema.Message) ([]*schema.Message, error) {
 	return Templates.RAGAssistant.Format(ctx, map[string]any{
 		"query":   query,

@@ -1,4 +1,9 @@
-// Package workflow 提供工作流编排组件
+// Package workflow 提供 Eino 工作流编排组件。
+// Eino 提供两种工作流原语：Chain（线性链）和 Graph（有向图）。
+// 本包分别展示这两种方式，并封装为 Builder 模式供 server 层调用。
+//
+// Chain 适合"流水线"场景：每个节点的输出是下一个节点的输入，没有分支。
+// Graph 适合复杂场景：可以有分支、循环、多输入/多输出。
 package workflow
 
 import (
@@ -11,59 +16,59 @@ import (
 	"github.com/cloudwego/eino/compose"
 	"github.com/cloudwego/eino/schema"
 
-	"github.com/NuyoahCh/einotelos/einox/model"
+	"github.com/NuyoahCh/einotelos/einox/llm"
 )
 
-// ChainBuilder Chain 构建器
+// ChainBuilder Chain 构建器。
+// 使用 Builder 模式而非直接暴露 Chain 的 API，好处：
+// 1. 隐藏 Chain 的构建细节
+// 2. 提供 WithTemplate/WithTools 的链式调用
+// 3. 编译（Compile）在 BuildSimpleChain/BuildToolChain 内部完成，调用方无需关心
 type ChainBuilder struct {
 	ctx       context.Context
-	chatModel *model.ChatModel
+	chatModel *llm.ChatModel
 	tools     []tool.BaseTool
 	template  *prompt.DefaultChatTemplate
 }
 
-// NewChainBuilder 创建 Chain 构建器
-func NewChainBuilder(ctx context.Context, chatModel *model.ChatModel) *ChainBuilder {
+func NewChainBuilder(ctx context.Context, chatModel *llm.ChatModel) *ChainBuilder {
 	return &ChainBuilder{
 		ctx:       ctx,
 		chatModel: chatModel,
 	}
 }
 
-// WithTemplate 设置模板
 func (b *ChainBuilder) WithTemplate(tpl *prompt.DefaultChatTemplate) *ChainBuilder {
 	b.template = tpl
 	return b
 }
 
-// WithTools 设置工具
 func (b *ChainBuilder) WithTools(tools []tool.BaseTool) *ChainBuilder {
 	b.tools = tools
 	return b
 }
 
-// BuildSimpleChain 构建简单对话链
+// BuildSimpleChain 构建简单对话链：模板 → 模型。
+// 这是最基础的 Chain 用法——用户输入经过模板格式化后直接送入模型。
 func (b *ChainBuilder) BuildSimpleChain() (compose.Runnable[map[string]any, *schema.Message], error) {
 	chain := compose.NewChain[map[string]any, *schema.Message]()
 
-	// 添加模板节点
 	if b.template != nil {
 		chain.AppendChatTemplate(b.template)
 	}
-
-	// 添加模型节点
 	chain.AppendChatModel(b.chatModel.Inner())
 
 	return chain.Compile(b.ctx)
 }
 
-// BuildToolChain 构建工具调用链
+// BuildToolChain 构建工具调用链：模板 → 模型 → 工具节点 → 提取结果 → 重新构建 prompt → 模型。
+// 为什么需要两次调用模型：第一次让模型决定是否调用工具，第二次让模型基于工具结果生成最终回复。
+// 这是 Function Calling 的标准模式——模型不直接执行工具，而是返回工具调用请求，由应用层执行。
 func (b *ChainBuilder) BuildToolChain() (compose.Runnable[map[string]any, *schema.Message], error) {
 	if len(b.tools) == 0 {
 		return nil, fmt.Errorf("工具列表为空")
 	}
 
-	// 获取工具信息并绑定到模型
 	toolInfos := make([]*schema.ToolInfo, 0, len(b.tools))
 	for _, t := range b.tools {
 		info, err := t.Info(b.ctx)
@@ -77,7 +82,6 @@ func (b *ChainBuilder) BuildToolChain() (compose.Runnable[map[string]any, *schem
 		return nil, fmt.Errorf("绑定工具失败: %w", err)
 	}
 
-	// 创建工具节点
 	toolsNode, err := compose.NewToolNode(b.ctx, &compose.ToolsNodeConfig{
 		Tools: b.tools,
 	})
@@ -85,7 +89,6 @@ func (b *ChainBuilder) BuildToolChain() (compose.Runnable[map[string]any, *schem
 		return nil, fmt.Errorf("创建工具节点失败: %w", err)
 	}
 
-	// Lambda: 提取工具结果转为用户消息
 	extractToolResult := compose.TransformableLambda[[]*schema.Message, *schema.Message](
 		func(ctx context.Context, input *schema.StreamReader[[]*schema.Message]) (*schema.StreamReader[*schema.Message], error) {
 			return schema.StreamReaderWithConvert(input, func(msgs []*schema.Message) (*schema.Message, error) {
@@ -93,7 +96,6 @@ func (b *ChainBuilder) BuildToolChain() (compose.Runnable[map[string]any, *schem
 					return schema.UserMessage("工具未返回结果"), nil
 				}
 
-				// 收集工具结果
 				var results []string
 				for _, m := range msgs {
 					if m != nil && m.Content != "" {
@@ -110,7 +112,6 @@ func (b *ChainBuilder) BuildToolChain() (compose.Runnable[map[string]any, *schem
 		},
 	)
 
-	// Lambda: 构建最终回复的 prompt
 	buildFinalPrompt := compose.TransformableLambda[*schema.Message, []*schema.Message](
 		func(ctx context.Context, input *schema.StreamReader[*schema.Message]) (*schema.StreamReader[[]*schema.Message], error) {
 			return schema.StreamReaderWithConvert(input, func(m *schema.Message) ([]*schema.Message, error) {
@@ -122,7 +123,6 @@ func (b *ChainBuilder) BuildToolChain() (compose.Runnable[map[string]any, *schem
 		},
 	)
 
-	// 构建链
 	chain := compose.NewChain[map[string]any, *schema.Message]()
 
 	if b.template != nil {
@@ -139,7 +139,7 @@ func (b *ChainBuilder) BuildToolChain() (compose.Runnable[map[string]any, *schem
 	return chain.Compile(b.ctx)
 }
 
-// RunChain 运行链
+// RunChain 运行 Chain 的便捷函数。
 func RunChain(ctx context.Context, chain compose.Runnable[map[string]any, *schema.Message], query string, history []*schema.Message) (*schema.Message, error) {
 	return chain.Invoke(ctx, map[string]any{
 		"query":   query,
@@ -147,7 +147,7 @@ func RunChain(ctx context.Context, chain compose.Runnable[map[string]any, *schem
 	})
 }
 
-// ToolResultExtractor 工具结果提取器
+// ToolResultExtractor 工具结果提取器。
 type ToolResultExtractor struct{}
 
 func (e *ToolResultExtractor) Extract(msgs []*schema.Message) string {

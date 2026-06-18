@@ -1,4 +1,3 @@
-// Package workflow 提供 Graph 工作流组件
 package workflow
 
 import (
@@ -10,44 +9,44 @@ import (
 	"github.com/cloudwego/eino/compose"
 	"github.com/cloudwego/eino/schema"
 
-	"github.com/NuyoahCh/einotelos/einox/model"
+	"github.com/NuyoahCh/einotelos/einox/llm"
 )
 
-// GraphBuilder Graph 构建器
+// GraphBuilder Graph 构建器。
+// 与 ChainBuilder 相似的 Builder 模式，但构建的是 Graph 而非 Chain。
+// Graph 的优势：支持命名节点和显式边，可以可视化工作流拓扑。
 type GraphBuilder struct {
 	ctx       context.Context
-	chatModel *model.ChatModel
+	chatModel *llm.ChatModel
 	tools     []tool.BaseTool
 	template  *prompt.DefaultChatTemplate
 }
 
-// NewGraphBuilder 创建 Graph 构建器
-func NewGraphBuilder(ctx context.Context, chatModel *model.ChatModel) *GraphBuilder {
+func NewGraphBuilder(ctx context.Context, chatModel *llm.ChatModel) *GraphBuilder {
 	return &GraphBuilder{
 		ctx:       ctx,
 		chatModel: chatModel,
 	}
 }
 
-// WithTemplate 设置模板
 func (b *GraphBuilder) WithTemplate(tpl *prompt.DefaultChatTemplate) *GraphBuilder {
 	b.template = tpl
 	return b
 }
 
-// WithTools 设置工具
 func (b *GraphBuilder) WithTools(tools []tool.BaseTool) *GraphBuilder {
 	b.tools = tools
 	return b
 }
 
-// BuildToolGraph 构建工具调用图
+// BuildToolGraph 构建工具调用图。
+// 与 BuildToolChain 实现相同的功能，但使用 Graph API。
+// 节点用 const 命名，边显式连接（AddEdge），拓扑结构一目了然。
 func (b *GraphBuilder) BuildToolGraph() (compose.Runnable[map[string]any, *schema.Message], error) {
 	if len(b.tools) == 0 {
 		return nil, fmt.Errorf("工具列表为空")
 	}
 
-	// 获取工具信息并绑定
 	toolInfos := make([]*schema.ToolInfo, 0, len(b.tools))
 	for _, t := range b.tools {
 		info, err := t.Info(b.ctx)
@@ -61,7 +60,6 @@ func (b *GraphBuilder) BuildToolGraph() (compose.Runnable[map[string]any, *schem
 		return nil, err
 	}
 
-	// 创建工具节点
 	toolsNode, err := compose.NewToolNode(b.ctx, &compose.ToolsNodeConfig{
 		Tools: b.tools,
 	})
@@ -69,10 +67,8 @@ func (b *GraphBuilder) BuildToolGraph() (compose.Runnable[map[string]any, *schem
 		return nil, err
 	}
 
-	// 创建 Graph
 	g := compose.NewGraph[map[string]any, *schema.Message]()
 
-	// 节点名称
 	const (
 		nodePrompt      = "prompt"
 		nodeChat        = "chat"
@@ -82,7 +78,6 @@ func (b *GraphBuilder) BuildToolGraph() (compose.Runnable[map[string]any, *schem
 		nodeFinalChat   = "final_chat"
 	)
 
-	// Lambda: 提取工具结果
 	extractLambda := compose.TransformableLambda[[]*schema.Message, *schema.Message](
 		func(ctx context.Context, input *schema.StreamReader[[]*schema.Message]) (*schema.StreamReader[*schema.Message], error) {
 			return schema.StreamReaderWithConvert(input, func(msgs []*schema.Message) (*schema.Message, error) {
@@ -100,7 +95,6 @@ func (b *GraphBuilder) BuildToolGraph() (compose.Runnable[map[string]any, *schem
 		},
 	)
 
-	// Lambda: 构建最终 prompt
 	buildPromptLambda := compose.TransformableLambda[*schema.Message, []*schema.Message](
 		func(ctx context.Context, input *schema.StreamReader[*schema.Message]) (*schema.StreamReader[[]*schema.Message], error) {
 			return schema.StreamReaderWithConvert(input, func(m *schema.Message) ([]*schema.Message, error) {
@@ -112,7 +106,6 @@ func (b *GraphBuilder) BuildToolGraph() (compose.Runnable[map[string]any, *schem
 		},
 	)
 
-	// 添加节点
 	if b.template != nil {
 		_ = g.AddChatTemplateNode(nodePrompt, b.template)
 	}
@@ -122,7 +115,6 @@ func (b *GraphBuilder) BuildToolGraph() (compose.Runnable[map[string]any, *schem
 	_ = g.AddLambdaNode(nodeBuildPrompt, buildPromptLambda)
 	_ = g.AddChatModelNode(nodeFinalChat, b.chatModel.Inner())
 
-	// 添加边
 	if b.template != nil {
 		_ = g.AddEdge(compose.START, nodePrompt)
 		_ = g.AddEdge(nodePrompt, nodeChat)
@@ -138,7 +130,9 @@ func (b *GraphBuilder) BuildToolGraph() (compose.Runnable[map[string]any, *schem
 	return g.Compile(b.ctx)
 }
 
-// BuildRAGGraph 构建 RAG 图
+// BuildRAGGraph 构建 RAG 图：检索节点 → 模板 → 模型。
+// 比 Chain 更适合 RAG 场景，因为可以在图中插入一个"检索"lambda 节点，
+// 而 Chain 需要在外部先检索再传入——Graph 可以让流程更内聚。
 func (b *GraphBuilder) BuildRAGGraph(retriever func(context.Context, string) (string, error)) (compose.Runnable[map[string]any, *schema.Message], error) {
 	g := compose.NewGraph[map[string]any, *schema.Message]()
 
@@ -148,7 +142,6 @@ func (b *GraphBuilder) BuildRAGGraph(retriever func(context.Context, string) (st
 		nodeChat     = "chat"
 	)
 
-	// Lambda: 检索
 	retrieveLambda := compose.InvokableLambda(
 		func(ctx context.Context, input map[string]any) (map[string]any, error) {
 			query, _ := input["query"].(string)
@@ -161,7 +154,6 @@ func (b *GraphBuilder) BuildRAGGraph(retriever func(context.Context, string) (st
 		},
 	)
 
-	// RAG 模板
 	ragTemplate := prompt.FromMessages(schema.FString,
 		schema.SystemMessage(`你是一个基于知识库的问答助手。请根据提供的参考资料回答用户问题。
 
@@ -177,12 +169,10 @@ func (b *GraphBuilder) BuildRAGGraph(retriever func(context.Context, string) (st
 		schema.UserMessage("{query}"),
 	)
 
-	// 添加节点
 	_ = g.AddLambdaNode(nodeRetrieve, retrieveLambda)
 	_ = g.AddChatTemplateNode(nodePrompt, ragTemplate)
 	_ = g.AddChatModelNode(nodeChat, b.chatModel.Inner())
 
-	// 添加边
 	_ = g.AddEdge(compose.START, nodeRetrieve)
 	_ = g.AddEdge(nodeRetrieve, nodePrompt)
 	_ = g.AddEdge(nodePrompt, nodeChat)
@@ -191,7 +181,7 @@ func (b *GraphBuilder) BuildRAGGraph(retriever func(context.Context, string) (st
 	return g.Compile(b.ctx)
 }
 
-// RunGraph 运行图
+// RunGraph 运行 Graph 的便捷函数。
 func RunGraph(ctx context.Context, graph compose.Runnable[map[string]any, *schema.Message], input map[string]any) (*schema.Message, error) {
 	return graph.Invoke(ctx, input)
 }

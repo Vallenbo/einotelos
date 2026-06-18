@@ -9,9 +9,11 @@ import (
 	"github.com/cloudwego/eino/schema"
 )
 
-// DatabaseQueryTool 数据库查询工具（模拟）
+// DatabaseQueryTool 模拟数据库查询操作，展示如何让 Agent 通过 tool 访问结构化数据。
+// 使用内存数据模拟而非真实数据库，是为了将课程焦点集中在"tool 接口设计"而非"数据库驱动配置"。
 type DatabaseQueryTool struct {
-	// 模拟的用户数据
+	// 硬编码的用户表，模拟关系型数据库中的 users 表。
+	// 生产环境应替换为真实的 SQL/NoSQL 查询，并接入连接池管理。
 	users []User
 }
 
@@ -62,7 +64,8 @@ func (t *DatabaseQueryTool) InvokableRun(ctx context.Context, argumentsInJSON st
 
 	var results []User
 
-	// 根据条件查询
+	// 同时支持按 UserID 和 Name 查询，模拟 WHERE user_id=? OR name=? 的 SQL 语义。
+	// UserID 匹配后使用 break（预期唯一），Name 匹配则继续扫描（可能多人同名）。
 	for _, user := range t.users {
 		if params.UserID > 0 && user.ID == params.UserID {
 			results = append(results, user)
@@ -92,11 +95,11 @@ func main() {
 	ctx := context.Background()
 	dbTool := NewDatabaseQueryTool()
 
-	// 测试查询
+	// 覆盖三种典型场景：按 ID 查询、按名称查询、查不存在的记录。
 	testCases := []QueryUserParams{
 		{UserID: 1},
 		{Name: "李四"},
-		{UserID: 999}, // 不存在的用户
+		{UserID: 999}, // 测试不存在用户的场景：应返回友好消息而非错误
 	}
 
 	for _, tc := range testCases {

@@ -1,5 +1,10 @@
 package main
 
+// Lambda Option 演示：为 Lambda 提供运行时可配置的选项。
+// 基础 Lambda 处理逻辑固定，但实际场景需要根据调用上下文改变行为。
+// InvokableLambdaWithOption 支持自定义 Option 类型，通过 compose.WithLambdaOption
+// 将自定义 Option 桥接到 compose.Option 体系，保持 Chain.Invoke 接口统一。
+
 import (
 	"context"
 	"fmt"
@@ -8,7 +13,7 @@ import (
 	"github.com/cloudwego/eino/compose"
 )
 
-// 1. 定义 Lambda 自己的 Option 类型
+// Options 定义了 Lambda 级别的运行时配置，与 compose.Option 解耦
 type Options struct {
 	Upper bool
 }
@@ -24,10 +29,10 @@ func WithUpper() MyOption {
 func main() {
 	ctx := context.Background()
 
-	// 2. 用 InvokableLambdaWithOption 创建 Lambda，第三个参数是 MyOption
+	// InvokableLambdaWithOption 的第三个类型参数就是自定义 Option 类型
+	// 每次 Invoke 时通过可变参数传入不同的 Option 组合，实现行为动态切换
 	lambda := compose.InvokableLambdaWithOption(
 		func(ctx context.Context, input string, opts ...MyOption) (string, error) {
-			// 把可变参数的 MyOption 合并成一个 Options
 			cfg := &Options{}
 			for _, opt := range opts {
 				opt(cfg)
@@ -40,7 +45,6 @@ func main() {
 		},
 	)
 
-	// 3. 丢到 Chain 里跑
 	chain := compose.NewChain[string, string]()
 	chain.AppendLambda(lambda)
 
@@ -49,21 +53,21 @@ func main() {
 		panic(err)
 	}
 
-	// 3.1 不带任何 Lambda Option，走默认行为
+	// 不传选项时使用默认行为：原样返回
 	out1, err := runner.Invoke(ctx, "hello eino")
 	if err != nil {
 		panic(err)
 	}
-	fmt.Println("default:", out1) // default: hello eino
+	fmt.Println("default:", out1)
 
-	// 3.2 通过 WithLambdaOption 把 MyOption 适配为 compose.Option
+	// WithLambdaOption 将自定义 MyOption 包装为 compose.Option，Bridge 模式的应用
 	out2, err := runner.Invoke(
 		ctx,
 		"hello eino",
-		compose.WithLambdaOption(WithUpper()), // ✅ 关键改动在这里
+		compose.WithLambdaOption(WithUpper()),
 	)
 	if err != nil {
 		panic(err)
 	}
-	fmt.Println("with upper:", out2) // with upper: HELLO EINO
+	fmt.Println("with upper:", out2)
 }
