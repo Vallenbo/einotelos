@@ -55,7 +55,7 @@ go run ./einox
 
 ```bash
 go run ./lab01/chat_quickstart.go
-go run ./lab03_ChatModel/callback/option_callback.go
+go run ./lab03_ChatModel/02_callback/option_callback.go
 go run ./lab09_Retriever/retrieval_augment.go
 ```
 

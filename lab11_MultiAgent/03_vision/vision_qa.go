@@ -10,7 +10,7 @@ import (
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
 
-	"github.com/NuyoahCh/einotelos/lab11_MultiAgent/common"
+	"github.com/NuyoahCh/einotelos/lab11_MultiAgent/00_common"
 )
 
 // VisionQA 演示视觉问答（VQA）——用户围绕图像提出具体问题，模型基于图像内容回答。

@@ -24,8 +24,8 @@ No tests (`_test.go` = zero files), no CI/CD, no Makefile, no linter/formatter c
 
 ## Important structural facts
 
-- **Every lab file is `package main`** — except `lab11/common/` (shared helper, `package common`) and `einox/` subpackages (`config`, `model`, `server`, etc.).
-- **Multiple `package main` files can coexist in the same subdirectory** within labs. Run them individually: `go run ./lab03/callback/option_callback.go`.
+- **Every lab file is `package main`** — except `lab11_MultiAgent/00_common/` (shared helper, `package common`) and `einox/` subpackages (`config`, `model`, `server`, etc.).
+- **Multiple `package main` files can coexist in the same subdirectory** within labs. Run them individually: `go run ./lab03_ChatModel/02_callback/option_callback.go`.
 - `output/` mirrors `lab*/` with markdown docs.
 
 ## Env vars

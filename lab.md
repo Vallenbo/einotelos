@@ -109,46 +109,46 @@ source ~/.bashrc
 
 - **lab01/** - 聊天快速入门，演示最基础的对话功能
 - **lab02/** - 工作流与链式调用
-  - `chain/` - 链式调用模式
-  - `graph/` - 图式工作流
-  - `workflow/` - 工作流编排
+  - `01_chain/` - 链式调用模式
+  - `02_graph/` - 图式工作流
+  - `03_workflow/` - 工作流编排
 - **lab03/** - 生成配置与错误处理
-  - `generate/` - 单次、多次、流式生成
-  - `callback/` - 回调函数配置
-  - `error/` - 错误处理机制
-  - `case/` - 翻译助手实战案例
+  - `01_generate/` - 单次、多次、流式生成
+  - `02_callback/` - 回调函数配置
+  - `03_error/` - 错误处理机制
+  - `04_case/` - 翻译助手实战案例
 - **lab04/** - 提示词工程
-  - `complex/` - 复杂逻辑提示词
-  - `multi/` - 多类型消息
-  - `multiplex/` - 模型多路复用
-  - `replace/` - 变量替换
+  - `01_complex/` - 复杂逻辑提示词
+  - `02_multi/` - 多类型消息
+  - `03_multiplex/` - 模型多路复用
+  - `04_replace/` - 变量替换
 - **lab05/** - 文档加载与解析
-  - `loader/` - 文档加载器（本地、URL、S3）
-  - `parser/` - 文档解析器（PDF、HTML、Text）
-  - `transformer/` - 文档切分器（Markdown、递归、语义）
-  - `extparser/` - 扩展解析器
-  - `case/` - 文档处理案例
+  - `01_loader/` - 文档加载器（本地、URL、S3）
+  - `02_parser/` - 文档解析器（PDF、HTML、Text）
+  - `03_transformer/` - 文档切分器（Markdown、递归、语义）
+  - `04_extparser/` - 扩展解析器
+  - `05_case/` - 文档处理案例
 - **lab06/** - 向量化与检索
-  - `text/` - 文本向量化
-  - `document/` - 文档向量化
-  - `memory/` - 记忆向量化
-  - `case/` - 文档问答案例
+  - `01_text/` - 文本向量化
+  - `02_document/` - 文档向量化
+  - `03_memory/` - 记忆向量化
+  - `04_case/` - 文档问答案例
 - **lab07/** - Lambda 函数
-  - `basic/` - 基础 Lambda 功能
-  - `option/` - Lambda 配置选项
-  - `stream/` - 流式 Lambda
+  - `01_basic/` - 基础 Lambda 功能
+  - `02_option/` - Lambda 配置选项
+  - `03_stream/` - 流式 Lambda
 - **lab08/** - 索引器
-  - `alone/` - 独立索引器
-  - `arrange/` - 编排索引器
+  - `01_alone/` - 独立索引器
+  - `02_arrange/` - 编排索引器
 - **lab09/** - 检索增强生成（RAG）
   - `retrieval_augment.go` - RAG 完整实现
 - **lab10/** - 工具调用
-  - `interface/` - 计算器等接口工具
-  - `weather/` - 天气查询工具
-  - `db/` - 数据库工具
-  - `file/` - 文件操作工具
-  - `newtool/` - 自定义工具
-  - `case/` - 工具集成案例
+  - `01_interface/` - 计算器等接口工具
+  - `02_weather/` - 天气查询工具
+  - `03_db/` - 数据库工具
+  - `04_file/` - 文件操作工具
+  - `05_newtool/` - 自定义工具
+  - `06_case/` - 工具集成案例
 
 ### 辅助目录
 

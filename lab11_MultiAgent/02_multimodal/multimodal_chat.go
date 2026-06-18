@@ -10,7 +10,7 @@ import (
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
 
-	"github.com/NuyoahCh/einotelos/lab11_MultiAgent/common"
+	"github.com/NuyoahCh/einotelos/lab11_MultiAgent/00_common"
 )
 
 // MultimodalChat 演示图文混合的多模态对话——在同一轮对话中交错包含文本和图像。

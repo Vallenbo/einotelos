@@ -14,20 +14,22 @@ import (
 func main() {
 	ctx := context.Background()
 
-	// 示例1: 基础配置
+	// 三个示例展示不同场景下的参数配置策略：
+	// - 基础示例：默认参数，最简配置
+	// - 高级示例：精确控制输出格式和随机性
+	// - 创意示例：高随机性，适合文学创作
 	fmt.Println("=== 示例1: 基础配置 ===")
 	basicExample(ctx)
 
-	// 示例2: 高级配置
 	fmt.Println("\\n=== 示例2: 高级配置 ===")
 	advancedExample(ctx)
 
-	// 示例3: 创意写作配置
 	fmt.Println("\\n=== 示例3: 创意写作配置 ===")
 	creativeExample(ctx)
 }
 
-// 基础配置示例
+// basicExample 基础配置示例。只设置必要的连接参数，其他用模型默认值，
+// 适合不需要精细控制输出行为的场景。
 func basicExample(ctx context.Context) {
 	chatModel, err := deepseek.NewChatModel(ctx, &deepseek.ChatModelConfig{
 		APIKey:  os.Getenv("DEEPSEEK_API_KEY"),
@@ -52,26 +54,29 @@ func basicExample(ctx context.Context) {
 	printTokenUsage(response)
 }
 
-// 高级配置示例 - 精确控制输出
+// advancedExample 高级配置示例。通过设置 Temperature、TopP、MaxTokens 等参数精确控制输出行为，
+// 适用于需要确定性回复的场景，如技术文档撰写。
 func advancedExample(ctx context.Context) {
 	chatModel, err := deepseek.NewChatModel(ctx, &deepseek.ChatModelConfig{
-		// 基础配置
 		APIKey:  os.Getenv("DEEPSEEK_API_KEY"),
 		Model:   "deepseek-v4-flash",
 		BaseURL: "https://ai-chat.uimpcloud.com/v1",
 		Timeout: 30 * time.Second,
 
-		// 生成参数
-		Temperature: 0.7, // 控制输出随机性，范围 [0.0, 2.0]，越高越随机
-		TopP:        0.9, // 核采样参数，范围 [0.0, 1.0]，越低越聚焦
-		MaxTokens:   500, // 限制最大生成 token 数量，范围 [1, 8192]
+		// Temperature 控制输出随机性。0.7 是平衡值：既保留一定创造性，又不至于偏离主题太远。
+		Temperature: 0.7,
+		// TopP 核采样：0.9 意味着在累积概率达 90% 的候选词中采样，0.7+0.9 组合适合技术文档。
+		TopP: 0.9,
+		// MaxTokens 限制输出长度，防止模型无限制生成（按 token 计费，节约成本）。
+		MaxTokens: 500,
 
-		// 停止序列 - 遇到这些文本时停止生成
-		Stop: []string{"\\n\\n", "总结:"},
+		// Stop 序列：遇到双换行或"总结:"时立即停止生成，确保输出格式可控。
+		Stop: []string{"\n\n", "总结:"},
 
-		// 惩罚参数 - 控制重复度
-		PresencePenalty:  0.6, // 存在惩罚，范围 [-2.0, 2.0]，正值增加新话题可能性
-		FrequencyPenalty: 0.5, // 频率惩罚，范围 [-2.0, 2.0]，正值减少重复词语
+		// PresencePenalty 抑制重复话题，FrequencyPenalty 抑制重复词语，
+		// 正值组合使技术文档更简洁、不啰嗦。
+		PresencePenalty:  0.6,
+		FrequencyPenalty: 0.5,
 	})
 	if err != nil {
 		log.Fatalf("创建失败: %v", err)
@@ -91,19 +96,22 @@ func advancedExample(ctx context.Context) {
 	printTokenUsage(response)
 }
 
-// 创意写作配置示例 - 高随机性
+// creativeExample 创意写作配置示例。使用高 Temperature 和低惩罚系数，
+// 让模型产生更多样性和创造性的输出，适合故事生成、创意文案等场景。
 func creativeExample(ctx context.Context) {
 	chatModel, err := deepseek.NewChatModel(ctx, &deepseek.ChatModelConfig{
 		APIKey:  os.Getenv("DEEPSEEK_API_KEY"),
 		Model:   "deepseek-v4-flash",
 		BaseURL: "https://ai-chat.uimpcloud.com/v1",
 
-		// 高温度设置，适合创意写作
-		Temperature: 1.2,  // 更高的随机性
-		TopP:        0.95, // 保留更多可能性
-		MaxTokens:   800,
+		// Temperature 1.2（较高），让模型产生出人意料的词语组合，适合创意写作。
+		Temperature: 1.2,
+		// TopP 0.95 几乎保留所有可能性，与高 Temperature 配合产生多样性输出。
+		TopP: 0.95,
+		// MaxTokens 800 给予更长的生成空间，故事场景通常需要较完整的情节展开。
+		MaxTokens: 800,
 
-		// 减少重复惩罚，允许一定的重复（适合故事情节）
+		// 降低惩罚系数，允许一定程度的重复用语，这在叙事文体中是自然的。
 		PresencePenalty:  0.3,
 		FrequencyPenalty: 0.3,
 	})
@@ -125,7 +133,8 @@ func creativeExample(ctx context.Context) {
 	printTokenUsage(response)
 }
 
-// 打印 Token 使用情况
+// printTokenUsage 打印 Token 使用统计。ResponseMeta 和 Usage 是可选字段（部分模型不返回），
+// 在调用方做 nil 检查避免 panic。打印 Token 用量有助于监控成本和分析 prompt 长短。
 func printTokenUsage(response *schema.Message) {
 	if response.ResponseMeta != nil && response.ResponseMeta.Usage != nil {
 		fmt.Printf("\\nToken 使用统计:\\n")

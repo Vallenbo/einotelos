@@ -153,7 +153,7 @@ result, err := system.ExecuteTask(ctx, "开发一个待办事项应用")
 ### 1. 运行 ReAct Agent
 
 ```bash
-cd lab12_ReAct/react
+cd lab12_ReAct/01_react
 go run react_agent.go
 ```
 
@@ -165,7 +165,7 @@ go run react_agent.go
 ### 2. 运行记忆管理示例
 
 ```bash
-cd lab12_ReAct/memory
+cd lab12_ReAct/02_memory
 go run agent_memory.go
 ```
 
@@ -177,7 +177,7 @@ go run agent_memory.go
 ### 3. 运行多 Agent 系统
 
 ```bash
-cd lab12_ReAct/multi_agent
+cd lab12_ReAct/03_multi_agent
 go run multi_agent_system.go
 ```
 

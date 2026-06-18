@@ -10,7 +10,7 @@ import (
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
 
-	"github.com/NuyoahCh/einotelos/lab11_MultiAgent/common"
+	"github.com/NuyoahCh/einotelos/lab11_MultiAgent/00_common"
 )
 
 // ImageUnderstanding 演示 Eino 框架的图像理解能力——将图像作为多模态消息发送给 LLM 并获取分析结果。

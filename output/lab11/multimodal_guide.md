@@ -126,21 +126,21 @@ base64Image := fmt.Sprintf("data:image/jpeg;base64,%s", imageData)
 ### 2. 运行图像理解示例
 
 ```bash
-cd lab11_MultiAgent/image
+cd lab11_MultiAgent/01_image
 go run image_understanding.go
 ```
 
 ### 3. 运行图文混合对话示例
 
 ```bash
-cd lab11_MultiAgent/multimodal
+cd lab11_MultiAgent/02_multimodal
 go run multimodal_chat.go
 ```
 
 ### 4. 运行视觉问答示例
 
 ```bash
-cd lab11_MultiAgent/vision
+cd lab11_MultiAgent/03_vision
 go run vision_qa.go
 ```
 
