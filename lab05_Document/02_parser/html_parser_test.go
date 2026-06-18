@@ -9,13 +9,14 @@ import (
 	"fmt"
 	"log"
 	"strings"
+	"testing"
 
 	htmlparser "github.com/cloudwego/eino-ext/components/document/parser/html"
 	"github.com/cloudwego/eino/components/document/parser"
 )
 
 // main02 避免与同目录下其他 main 冲突
-func main02() {
+func Test_main02(t *testing.T) {
 	ctx := context.Background()
 
 	// BodySelector 告知解析器只提取 <body> 内的文本，跳过 <head>/<script>/<style>

@@ -9,12 +9,13 @@ import (
 	"fmt"
 	"log"
 	"strings"
+	"testing"
 
 	"github.com/cloudwego/eino/components/document/parser"
 )
 
 // main01 避免与同目录下其他 main 冲突
-func main01() {
+func Test_main01(t *testing.T) {
 	ctx := context.Background()
 
 	textParser := parser.TextParser{}

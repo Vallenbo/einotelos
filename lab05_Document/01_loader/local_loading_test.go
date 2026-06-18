@@ -8,13 +8,14 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"testing"
 
 	fileloader "github.com/cloudwego/eino-ext/components/document/loader/file"
 	"github.com/cloudwego/eino/components/document"
 )
 
 // main01 避免与同目录下其他 main 冲突
-func main01() {
+func Test_main01(t *testing.T) {
 	ctx := context.Background()
 
 	// UseNameAsID 设为 true 时，Loader 自动以文件名为文档 ID，便于去重和引用
@@ -25,7 +26,7 @@ func main01() {
 
 	// URI 支持相对路径和绝对路径，Loader 会自动解析并读取文件内容
 	docs, err := loader.Load(ctx, document.Source{
-		URI: "./testdata/sample.txt",
+		URI: "./test.txt",
 	})
 	if err != nil {
 		log.Fatalf("加载文档失败: %v", err)

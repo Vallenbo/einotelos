@@ -11,8 +11,8 @@ import (
 	"log"
 	"os"
 
-	semantic "github.com/cloudwego/eino-ext/components/document/transformer/splitter/semantic"
-	ark "github.com/cloudwego/eino-ext/components/embedding/ark"
+	"github.com/cloudwego/eino-ext/components/document/transformer/splitter/semantic"
+	"github.com/cloudwego/eino-ext/components/embedding/ark"
 	"github.com/cloudwego/eino/schema"
 )
 

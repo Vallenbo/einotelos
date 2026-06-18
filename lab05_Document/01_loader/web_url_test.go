@@ -8,13 +8,14 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"testing"
 
 	urlloader "github.com/cloudwego/eino-ext/components/document/loader/url"
 	"github.com/cloudwego/eino/components/document"
 )
 
 // main02 避免与同目录下其他 main 冲突
-func main02() {
+func Test_main02(t *testing.T) {
 	ctx := context.Background()
 
 	loader, err := urlloader.NewLoader(ctx, &urlloader.LoaderConfig{})

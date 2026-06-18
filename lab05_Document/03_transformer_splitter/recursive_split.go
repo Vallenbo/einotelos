@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"log"
 
-	recursive "github.com/cloudwego/eino-ext/components/document/transformer/splitter/recursive"
+	"github.com/cloudwego/eino-ext/components/document/transformer/splitter/recursive"
 	"github.com/cloudwego/eino/schema"
 )
 

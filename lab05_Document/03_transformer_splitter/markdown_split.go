@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"log"
 
-	markdown "github.com/cloudwego/eino-ext/components/document/transformer/splitter/markdown"
+	"github.com/cloudwego/eino-ext/components/document/transformer/splitter/markdown"
 	"github.com/cloudwego/eino/schema"
 )
 

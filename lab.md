@@ -122,6 +122,7 @@ source ~/.bashrc
   - `02_multi/` - 多类型消息
   - `03_multiplex/` - 模型多路复用
   - `04_replace/` - 变量替换
+  - `05_history/` - 对话历史插入
 - **lab05/** - 文档加载与解析
   - `01_loader/` - 文档加载器（本地、URL、S3）
   - `02_parser/` - 文档解析器（PDF、HTML、Text）

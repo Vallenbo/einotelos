@@ -1,0 +1,26 @@
+PS C:\Users\98560> net start winnat
+
+C:\Windows\System32\drivers\etc\hosts
+
+apisix admin  key  edd1c9f034335f136f87ad84b625c8f1
+
+curl http://192.168.18.204:26715/apisix/admin/routes -H "X-API-KEY: edd1c9f034335f136f87ad84b625c8f1" -X GET
+
+curl http://192.168.18.204:26715/apisix/admin/stream_routes/1234 -H "X-API-KEY: edd1c9f034335f136f87ad84b625c8f1" -X PUT -d '
+{
+        "upstream": {
+          "scheme": "tcp",
+          "type": "roundrobin",
+          "discovery_type": "dns",
+          "nodes": {
+            "mysql.default.svc:3306": 1
+          }
+        },
+        "server_port": 9100,
+"sni": "mysql.test1.com"
+      }'
+
+
+
+plink -batch -pw '4$m3&6a2Ur' root@192.168.18.204远程下。这是k8s master节点,请帮我看下为什么,helm 管理的apisix 无法与Kubernetes Service 进行服务发现
+plink -batch -pw 'zlst@2026' root@192.168.18.161远程下。
