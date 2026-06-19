@@ -7,18 +7,19 @@
 ## 项目结构
 
 ```
-├── einox/          # Web 应用 — AI 学习助手（对话/RAG/工具调用/SSE）
-├── lab01~lab12/    # 独立实验模块，每个文件均为 package main
-├── output/         # 各实验的输出文档
-├── go.mod          # 模块: github.com/NuyoahCh/einotelos, Go 1.25.0
-└── lab.md          # 实验环境配置指南
+├── einox/                    # Web 应用 — AI 学习助手（对话/RAG/工具调用/SSE）
+├── lab01~lab14/              # 独立实验模块，每个文件均为 package main
+├── output/                   # 各实验的输出文档
+├── go.mod                    # 模块: github.com/NuyoahCh/einotelos, Go 1.25.0
+└── lab.md                    # 实验环境配置指南
 ```
 
 | 模块 | 内容 | 状态 |
 |------|------|------|
 | 一：Eino 全流程指南 | lab01-lab12 | ✅ 完成 |
 | 二：Eino 实战项目篇 | einox/ | ✅ 完成 |
-| 三：内容增强篇 | — | 📝 待实现 |
+| 三：内容增强篇 | lab13-lab14 | ✅ 完成 |
+| 四：进阶篇 | lab15-lab17 | 📝 待实现 |
 
 ## 前置要求
 
@@ -77,6 +78,8 @@ go run ./lab09_Retriever/retrieval_augment.go
 | 10 | 工具调用 | Tool, Function Calling |
 | 11 | 多模态 | Vision, Image, Multimodal |
 | 12 | Agent | React Agent, Multi-Agent, Memory |
+| 13 | 高级 RAG | Multi-Query, HyDE, Hybrid Search, Re-ranking, Self-RAG, Agentic RAG |
+| 14 | 结构化输出 | JSON Mode, Function Calling 抽取, Schema 校验, 流式结构化, 发票案例 |
 
 ## 环境变量
 
