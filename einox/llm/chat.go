@@ -2,6 +2,7 @@ package llm
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
@@ -42,9 +43,21 @@ func (m *ChatModel) Stream(ctx context.Context, messages []*schema.Message, opts
 	return m.inner.Stream(ctx, messages, opts...)
 }
 
-// BindTools 绑定工具。
-func (m *ChatModel) BindTools(tools []*schema.ToolInfo) error {
-	return m.inner.BindTools(tools)
+// WithTools 返回一个绑定了工具的新 ChatModel 实例。
+
+func (m *ChatModel) WithTools(tools []*schema.ToolInfo) (*ChatModel, error) {
+	newInner, err := m.inner.WithTools(tools)
+	if err != nil {
+		return nil, err
+	}
+	newModel, ok := newInner.(*ARKChatModel)
+	if !ok {
+		return nil, fmt.Errorf("inner model type assertion failed")
+	}
+	return &ChatModel{
+		inner:  newModel,
+		config: m.config,
+	}, nil
 }
 
 // Inner 获取内部的 model.ToolCallingChatModel 实例。

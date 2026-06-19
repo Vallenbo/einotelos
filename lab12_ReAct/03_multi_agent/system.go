@@ -77,16 +77,3 @@ func (s *MultiAgentSystem) ExecuteTask(ctx context.Context, task string) (string
 	finalResult := s.coordinator.SummarizeResults(ctx, task, results)
 	return finalResult, nil
 }
-
-// ExecutionPlan 包含一个有序的执行步骤列表。
-type ExecutionPlan struct {
-	Steps []ExecutionStep
-}
-
-// ExecutionStep 定义单步任务。
-type ExecutionStep struct {
-	ID          string
-	Description string
-	AgentName   string
-	DependsOn   string
-}

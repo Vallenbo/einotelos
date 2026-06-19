@@ -38,7 +38,7 @@ func (s *Server) handleTools(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
 	toolInfos, _ := einox_tools.GetToolInfos(ctx, s.tools)
-	s.chatModel.BindTools(toolInfos)
+	s.chatModel, _ = s.chatModel.WithTools(toolInfos)
 
 	messages := []*schema.Message{
 		schema.SystemMessage("根据用户需求使用工具：calculator(计算)、get_weather(天气)、get_current_time(时间)"),

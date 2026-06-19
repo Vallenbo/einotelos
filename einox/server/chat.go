@@ -93,17 +93,6 @@ func (s *Server) handleChatStream(w http.ResponseWriter, r *http.Request) {
 	flusher.Flush()
 }
 
-// handleCode 代码助手。
-// 本质是用代码助手的 system prompt 调普通对话，复用 handleChatWithPrompt。
-func (s *Server) handleCode(w http.ResponseWriter, r *http.Request) {
-	s.handleChatWithPrompt(w, r, "你是编程助手，代码用markdown代码块，解释简洁。")
-}
-
-// handleTranslate 翻译助手。
-func (s *Server) handleTranslate(w http.ResponseWriter, r *http.Request) {
-	s.handleChatWithPrompt(w, r, "翻译助手：中文翻英文，英文翻中文，只输出译文。")
-}
-
 // handleChatWithPrompt 使用指定 system prompt 处理对话。
 // 避免 handleCode 和 handleTranslate 重复编写相同的 handler 逻辑。
 func (s *Server) handleChatWithPrompt(w http.ResponseWriter, r *http.Request, systemPrompt string) {

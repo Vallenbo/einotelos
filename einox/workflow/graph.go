@@ -56,9 +56,11 @@ func (b *GraphBuilder) BuildToolGraph() (compose.Runnable[map[string]any, *schem
 		toolInfos = append(toolInfos, info)
 	}
 
-	if err := b.chatModel.BindTools(toolInfos); err != nil {
+	newChatModel, err := b.chatModel.WithTools(toolInfos)
+	if err != nil {
 		return nil, err
 	}
+	b.chatModel = newChatModel
 
 	toolsNode, err := compose.NewToolNode(b.ctx, &compose.ToolsNodeConfig{
 		Tools: b.tools,

@@ -165,7 +165,7 @@ go run react_agent.go
 ### 2. 运行记忆管理示例
 
 ```bash
-cd lab12_ReAct/02_memory
+cd lab12_ReAct/02_memory_chat
 go run agent_memory.go
 ```
 

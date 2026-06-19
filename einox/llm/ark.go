@@ -25,7 +25,7 @@ import (
 // 这样做的目的是完整展示如何实现 Eino 的 model.ToolCallingChatModel 接口，包括：
 // - Generate（同步生成）
 // - Stream（SSE 流式生成）
-// - BindTools（工具绑定）
+// - WithTools（工具绑定，返回新实例）
 type ARKChatModel struct {
 	apiKey    string
 	model     string
@@ -53,77 +53,6 @@ func NewARKChatModel(ctx context.Context, cfg *config.ARKConfig) (*ARKChatModel,
 		baseURL: baseURL,
 		client:  &http.Client{},
 	}, nil
-}
-
-// 以下类型映射 ARK API 的请求/响应格式。
-// ARK API 兼容 OpenAI 的 Chat Completions 格式，消息中可能包含 tool_calls。
-// 这些类型仅在此文件中使用，不对外暴露。
-
-type arkMessage struct {
-	Role       string        `json:"role"`
-	Content    string        `json:"content,omitempty"`
-	ToolCalls  []arkToolCall `json:"tool_calls,omitempty"`
-	ToolCallID string        `json:"tool_call_id,omitempty"`
-}
-
-type arkToolCall struct {
-	ID       string          `json:"id"`
-	Type     string          `json:"type"`
-	Function arkFunctionCall `json:"function"`
-}
-
-type arkFunctionCall struct {
-	Name      string `json:"name"`
-	Arguments string `json:"arguments"`
-}
-
-type arkTool struct {
-	Type     string      `json:"type"`
-	Function arkFunction `json:"function"`
-}
-
-type arkFunction struct {
-	Name        string      `json:"name"`
-	Description string      `json:"description"`
-	Parameters  interface{} `json:"parameters"`
-}
-
-type arkRequest struct {
-	Model    string       `json:"model"`
-	Messages []arkMessage `json:"messages"`
-	Tools    []arkTool    `json:"tools,omitempty"`
-	Stream   bool         `json:"stream"`
-}
-
-type arkResponse struct {
-	ID      string `json:"id"`
-	Choices []struct {
-		Index   int `json:"index"`
-		Message struct {
-			Role      string        `json:"role"`
-			Content   string        `json:"content"`
-			ToolCalls []arkToolCall `json:"tool_calls,omitempty"`
-		} `json:"message"`
-		FinishReason string `json:"finish_reason"`
-	} `json:"choices"`
-	Usage struct {
-		PromptTokens     int `json:"prompt_tokens"`
-		CompletionTokens int `json:"completion_tokens"`
-		TotalTokens      int `json:"total_tokens"`
-	} `json:"usage"`
-}
-
-type arkStreamResponse struct {
-	ID      string `json:"id"`
-	Choices []struct {
-		Index int `json:"index"`
-		Delta struct {
-			Role      string        `json:"role"`
-			Content   string        `json:"content"`
-			ToolCalls []arkToolCall `json:"tool_calls,omitempty"`
-		} `json:"delta"`
-		FinishReason string `json:"finish_reason"`
-	} `json:"choices"`
 }
 
 // 以下三个方法实现 Eino 的 model.ToolCallingChatModel 接口。
@@ -205,12 +134,17 @@ func (m *ARKChatModel) Stream(ctx context.Context, messages []*schema.Message, o
 	return sr, nil
 }
 
-// BindTools 绑定工具描述信息。
-// 工具信息会在 Generate/Stream 时随请求发送给 ARK API，
-// 让模型知道可以调用哪些工具、参数是什么。
-func (m *ARKChatModel) BindTools(tools []*schema.ToolInfo) error {
-	m.toolInfos = tools
-	return nil
+// WithTools 返回一个绑定了工具的新 ARKChatModel 实例。
+// 采用不可变模式（返回新实例），避免并发安全问题。
+func (m *ARKChatModel) WithTools(tools []*schema.ToolInfo) (model.ToolCallingChatModel, error) {
+	newModel := &ARKChatModel{
+		apiKey:    m.apiKey,
+		model:     m.model,
+		baseURL:   m.baseURL,
+		client:    m.client,
+		toolInfos: tools,
+	}
+	return newModel, nil
 }
 
 // --- 以下为内部辅助方法 ---

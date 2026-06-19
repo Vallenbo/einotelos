@@ -8,7 +8,6 @@ package workflow
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 
 	"github.com/cloudwego/eino/components/prompt"
@@ -78,9 +77,11 @@ func (b *ChainBuilder) BuildToolChain() (compose.Runnable[map[string]any, *schem
 		toolInfos = append(toolInfos, info)
 	}
 
-	if err := b.chatModel.BindTools(toolInfos); err != nil {
+	newChatModel, err := b.chatModel.WithTools(toolInfos)
+	if err != nil {
 		return nil, fmt.Errorf("绑定工具失败: %w", err)
 	}
+	b.chatModel = newChatModel
 
 	toolsNode, err := compose.NewToolNode(b.ctx, &compose.ToolsNodeConfig{
 		Tools: b.tools,
@@ -145,31 +146,4 @@ func RunChain(ctx context.Context, chain compose.Runnable[map[string]any, *schem
 		"query":   query,
 		"history": history,
 	})
-}
-
-// ToolResultExtractor 工具结果提取器。
-type ToolResultExtractor struct{}
-
-func (e *ToolResultExtractor) Extract(msgs []*schema.Message) string {
-	var results []map[string]any
-
-	for _, m := range msgs {
-		if m == nil || m.Content == "" {
-			continue
-		}
-
-		var data map[string]any
-		if err := json.Unmarshal([]byte(m.Content), &data); err == nil {
-			results = append(results, data)
-		} else {
-			results = append(results, map[string]any{"result": m.Content})
-		}
-	}
-
-	if len(results) == 0 {
-		return "无结果"
-	}
-
-	b, _ := json.MarshalIndent(results, "", "  ")
-	return string(b)
 }
