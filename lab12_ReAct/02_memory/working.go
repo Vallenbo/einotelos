@@ -11,12 +11,12 @@ import (
 
 // WorkingMemoryAgent 通过一个 map 跟踪多步骤任务的中间结果。
 type WorkingMemoryAgent struct {
-	chatModel     model.ChatModel
+	chatModel     model.ToolCallingChatModel
 	workingMemory map[string]interface{}
 	messages      []*schema.Message
 }
 
-func NewWorkingMemoryAgent(chatModel model.ChatModel) *WorkingMemoryAgent {
+func NewWorkingMemoryAgent(chatModel model.ToolCallingChatModel) *WorkingMemoryAgent {
 	return &WorkingMemoryAgent{
 		chatModel:     chatModel,
 		workingMemory: make(map[string]interface{}),
@@ -55,7 +55,7 @@ type MemoryEntry struct {
 }
 
 // demonstrateWorkingMemory 演示 Agent 在任务执行过程中如何维护中间状态。
-func demonstrateWorkingMemory(ctx context.Context, chatModel model.ChatModel) {
+func demonstrateWorkingMemory(ctx context.Context, chatModel model.ToolCallingChatModel) {
 	agent := NewWorkingMemoryAgent(chatModel)
 
 	fmt.Println("\n任务: 计算 (10 + 5) * 3 - 8")

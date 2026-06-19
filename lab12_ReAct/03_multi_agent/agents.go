@@ -9,10 +9,10 @@ import (
 
 // PlannerAgent 负责需求分析和任务规划。
 type PlannerAgent struct {
-	chatModel model.ChatModel
+	chatModel model.ToolCallingChatModel
 }
 
-func NewPlannerAgent(chatModel model.ChatModel) *PlannerAgent {
+func NewPlannerAgent(chatModel model.ToolCallingChatModel) *PlannerAgent {
 	return &PlannerAgent{chatModel: chatModel}
 }
 
@@ -35,10 +35,10 @@ func (a *PlannerAgent) Process(ctx context.Context, input string) (string, error
 
 // ResearcherAgent 负责信息收集和调研。
 type ResearcherAgent struct {
-	chatModel model.ChatModel
+	chatModel model.ToolCallingChatModel
 }
 
-func NewResearcherAgent(chatModel model.ChatModel) *ResearcherAgent {
+func NewResearcherAgent(chatModel model.ToolCallingChatModel) *ResearcherAgent {
 	return &ResearcherAgent{chatModel: chatModel}
 }
 
@@ -61,10 +61,10 @@ func (a *ResearcherAgent) Process(ctx context.Context, input string) (string, er
 
 // WriterAgent 负责文案和文档创作。
 type WriterAgent struct {
-	chatModel model.ChatModel
+	chatModel model.ToolCallingChatModel
 }
 
-func NewWriterAgent(chatModel model.ChatModel) *WriterAgent {
+func NewWriterAgent(chatModel model.ToolCallingChatModel) *WriterAgent {
 	return &WriterAgent{chatModel: chatModel}
 }
 
@@ -87,10 +87,10 @@ func (a *WriterAgent) Process(ctx context.Context, input string) (string, error)
 
 // ReviewerAgent 负责质量审查。
 type ReviewerAgent struct {
-	chatModel model.ChatModel
+	chatModel model.ToolCallingChatModel
 }
 
-func NewReviewerAgent(chatModel model.ChatModel) *ReviewerAgent {
+func NewReviewerAgent(chatModel model.ToolCallingChatModel) *ReviewerAgent {
 	return &ReviewerAgent{chatModel: chatModel}
 }
 
@@ -113,10 +113,10 @@ func (a *ReviewerAgent) Process(ctx context.Context, input string) (string, erro
 
 // DeveloperAgent 负责技术实现和代码编写。
 type DeveloperAgent struct {
-	chatModel model.ChatModel
+	chatModel model.ToolCallingChatModel
 }
 
-func NewDeveloperAgent(chatModel model.ChatModel) *DeveloperAgent {
+func NewDeveloperAgent(chatModel model.ToolCallingChatModel) *DeveloperAgent {
 	return &DeveloperAgent{chatModel: chatModel}
 }
 

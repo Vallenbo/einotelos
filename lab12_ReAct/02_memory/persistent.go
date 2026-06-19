@@ -10,14 +10,14 @@ import (
 
 // PersistentMemoryAgent 通过 MemoryStorage 将对话历史持久化，支持跨会话恢复。
 type PersistentMemoryAgent struct {
-	chatModel model.ChatModel
+	chatModel model.ToolCallingChatModel
 	storage   *MemoryStorage
 	userID    string
 	messages  []*schema.Message
 }
 
 // NewPersistentMemoryAgent 初始化时使用空的消息列表（仅系统提示）。
-func NewPersistentMemoryAgent(chatModel model.ChatModel, storage *MemoryStorage) *PersistentMemoryAgent {
+func NewPersistentMemoryAgent(chatModel model.ToolCallingChatModel, storage *MemoryStorage) *PersistentMemoryAgent {
 	return &PersistentMemoryAgent{
 		chatModel: chatModel,
 		storage:   storage,
@@ -74,7 +74,7 @@ func (s *MemoryStorage) Load(userID string) ([]*schema.Message, bool) {
 }
 
 // demonstrateLongTermMemory 展示记忆的持久化和跨会话复用。
-func demonstrateLongTermMemory(ctx context.Context, chatModel model.ChatModel) {
+func demonstrateLongTermMemory(ctx context.Context, chatModel model.ToolCallingChatModel) {
 	storage := NewMemoryStorage()
 	agent := NewPersistentMemoryAgent(chatModel, storage)
 

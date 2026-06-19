@@ -13,7 +13,7 @@ import (
 // filterRelevant 对每篇候选文档做相关性判断。
 // 这不是简单的关键词匹配——LLM 能理解"泰迪"属于"狗"、"适合新手"等语义关系。
 // 实际项目中可用 Cross-encoder（如 BGE-Reranker）替代 LLM，速度更快。
-func filterRelevant(ctx context.Context, cm model.ChatModel, query string, candidates []string) ([]string, error) {
+func filterRelevant(ctx context.Context, cm model.ToolCallingChatModel, query string, candidates []string) ([]string, error) {
 	var relevant []string
 
 	for _, doc := range candidates {

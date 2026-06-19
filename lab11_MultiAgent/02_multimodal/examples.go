@@ -12,7 +12,7 @@ import (
 )
 
 // productConsultation 上传图片+提问+追问，模拟完整的产品咨询流程。
-func productConsultation(ctx context.Context, chatModel model.ChatModel) {
+func productConsultation(ctx context.Context, chatModel model.ToolCallingChatModel) {
 	productImageURL := "https://example.com/laptop.jpg"
 
 	messages := []*schema.Message{
@@ -49,7 +49,7 @@ func productConsultation(ctx context.Context, chatModel model.ChatModel) {
 }
 
 // documentAnalysis 将多页文档图片一次性发送给模型，要求跨页总结。
-func documentAnalysis(ctx context.Context, chatModel model.ChatModel) {
+func documentAnalysis(ctx context.Context, chatModel model.ToolCallingChatModel) {
 	page1URL := "https://example.com/doc-page1.jpg"
 	page2URL := "https://example.com/doc-page2.jpg"
 	page3URL := "https://example.com/doc-page3.jpg"
@@ -78,7 +78,7 @@ func documentAnalysis(ctx context.Context, chatModel model.ChatModel) {
 }
 
 // imageEditingSuggestions 用户上传照片并请求摄影/修图方面的专业建议。
-func imageEditingSuggestions(ctx context.Context, chatModel model.ChatModel) {
+func imageEditingSuggestions(ctx context.Context, chatModel model.ToolCallingChatModel) {
 	photoURL := "https://example.com/photo.jpg"
 
 	messages := []*schema.Message{
@@ -103,7 +103,7 @@ func imageEditingSuggestions(ctx context.Context, chatModel model.ChatModel) {
 }
 
 // complexMultimodalWorkflow 模拟"设计稿评审"的三轮交互工作流。
-func complexMultimodalWorkflow(ctx context.Context, chatModel model.ChatModel) {
+func complexMultimodalWorkflow(ctx context.Context, chatModel model.ToolCallingChatModel) {
 	designV1URL := "https://example.com/design-v1.jpg"
 	designV2URL := "https://example.com/design-v2.jpg"
 

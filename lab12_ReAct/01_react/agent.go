@@ -11,12 +11,12 @@ import (
 
 // ReActAgent 维护一个工具注册表和 ChatModel 实例，是 ReAct 循环协调者。
 type ReActAgent struct {
-	chatModel model.ChatModel
+	chatModel model.ToolCallingChatModel
 	tools     map[string]Tool
 }
 
 // NewReActAgent 初始化 Agent 并注册默认工具集。
-func NewReActAgent(chatModel model.ChatModel) *ReActAgent {
+func NewReActAgent(chatModel model.ToolCallingChatModel) *ReActAgent {
 	agent := &ReActAgent{
 		chatModel: chatModel,
 		tools:     make(map[string]Tool),

@@ -12,7 +12,7 @@ import (
 )
 
 // askQuestionsAboutImage 向模型发送同一图像的多个问题，复用相同的 chatModel 连接。
-func askQuestionsAboutImage(ctx context.Context, chatModel model.ChatModel, imageURL string, questions []string, systemPrompt string) {
+func askQuestionsAboutImage(ctx context.Context, chatModel model.ToolCallingChatModel, imageURL string, questions []string, systemPrompt string) {
 	for i, question := range questions {
 		messages := []*schema.Message{
 			schema.SystemMessage(systemPrompt),
@@ -37,7 +37,7 @@ func askQuestionsAboutImage(ctx context.Context, chatModel model.ChatModel, imag
 }
 
 // compareImages 将两张图像放入同一消息中，让模型同时"看到"两者并比较。
-func compareImages(ctx context.Context, chatModel model.ChatModel) {
+func compareImages(ctx context.Context, chatModel model.ToolCallingChatModel) {
 	image1URL := "https://example.com/image1.jpg"
 	image2URL := "https://example.com/image2.jpg"
 

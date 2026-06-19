@@ -13,12 +13,12 @@ import (
 // 与 lab12 的 ReActAgent 不同，这里的工具是知识库检索器而非通用工具。
 // 核心设计：Agent 在推理循环中自主选择查哪个知识库。
 type AgenticRAG struct {
-	chatModel model.ChatModel
+	chatModel model.ToolCallingChatModel
 	tools     map[string]KnowledgeTool
 }
 
 // NewAgenticRAG 创建 Agentic RAG 实例并注册内置知识库。
-func NewAgenticRAG(cm model.ChatModel) *AgenticRAG {
+func NewAgenticRAG(cm model.ToolCallingChatModel) *AgenticRAG {
 	agent := &AgenticRAG{
 		chatModel: cm,
 		tools:     make(map[string]KnowledgeTool),

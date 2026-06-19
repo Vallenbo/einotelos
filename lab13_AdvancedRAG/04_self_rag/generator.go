@@ -12,7 +12,7 @@ import (
 
 // rewriteQuery 在无相关文档时改写 query，尝试从不同角度检索。
 // 这是 Corrective RAG 的"纠正"步骤：不满足于检索失败，而是主动调整策略。
-func rewriteQuery(ctx context.Context, cm model.ChatModel, query string) string {
+func rewriteQuery(ctx context.Context, cm model.ToolCallingChatModel, query string) string {
 	prompt := fmt.Sprintf(`搜索结果为空, 请改写用户的问题, 使用不同的关键词和表达方式, 以便能搜到相关信息。
 直接输出改写后的查询, 不要解释。
 
@@ -30,7 +30,7 @@ func rewriteQuery(ctx context.Context, cm model.ChatModel, query string) string 
 }
 
 // generateAnswer 用相关文档作为上下文生成最终回答。
-func generateAnswer(ctx context.Context, cm model.ChatModel, query string, contexts []string) string {
+func generateAnswer(ctx context.Context, cm model.ToolCallingChatModel, query string, contexts []string) string {
 	context := strings.Join(contexts, "\n---\n")
 	prompt := fmt.Sprintf(`基于以下知识库内容回答用户问题。
 如果知识库内容不足以回答问题, 请诚实告知。

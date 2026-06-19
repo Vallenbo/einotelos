@@ -16,12 +16,12 @@ type Agent interface {
 
 // MultiAgentSystem 是协调框架，管理所有 Agent 实例和协调者。
 type MultiAgentSystem struct {
-	chatModel   model.ChatModel
+	chatModel   model.ToolCallingChatModel
 	agents      map[string]Agent
 	coordinator *CoordinatorAgent
 }
 
-func NewMultiAgentSystem(chatModel model.ChatModel) *MultiAgentSystem {
+func NewMultiAgentSystem(chatModel model.ToolCallingChatModel) *MultiAgentSystem {
 	system := &MultiAgentSystem{
 		chatModel: chatModel,
 		agents:    make(map[string]Agent),

@@ -10,11 +10,11 @@ import (
 
 // SemanticMemoryAgent 基于知识片段列表实现语义记忆。
 type SemanticMemoryAgent struct {
-	chatModel     model.ChatModel
+	chatModel     model.ToolCallingChatModel
 	knowledgeBase []string
 }
 
-func NewSemanticMemoryAgent(chatModel model.ChatModel) *SemanticMemoryAgent {
+func NewSemanticMemoryAgent(chatModel model.ToolCallingChatModel) *SemanticMemoryAgent {
 	return &SemanticMemoryAgent{
 		chatModel:     chatModel,
 		knowledgeBase: []string{},
@@ -46,7 +46,7 @@ func (a *SemanticMemoryAgent) QueryWithMemory(ctx context.Context, query string)
 }
 
 // demonstrateSemanticMemory 演示基于知识的语义记忆。
-func demonstrateSemanticMemory(ctx context.Context, chatModel model.ChatModel) {
+func demonstrateSemanticMemory(ctx context.Context, chatModel model.ToolCallingChatModel) {
 	agent := NewSemanticMemoryAgent(chatModel)
 
 	knowledge := []string{

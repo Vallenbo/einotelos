@@ -11,11 +11,11 @@ import (
 
 // CoordinatorAgent 负责将复杂任务分解为有序步骤，并协调各 Agent 执行。
 type CoordinatorAgent struct {
-	chatModel model.ChatModel
+	chatModel model.ToolCallingChatModel
 	agents    map[string]Agent
 }
 
-func NewCoordinatorAgent(chatModel model.ChatModel, agents map[string]Agent) *CoordinatorAgent {
+func NewCoordinatorAgent(chatModel model.ToolCallingChatModel, agents map[string]Agent) *CoordinatorAgent {
 	return &CoordinatorAgent{
 		chatModel: chatModel,
 		agents:    agents,

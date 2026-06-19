@@ -14,7 +14,7 @@ import (
 
 // useLocalImage 使用本地图像（而非远程 URL）进行视觉理解。
 // 本地图像需读取二进制数据后转为 Base64 编码，并添加 data:image/...;base64, 前缀。
-func useLocalImage(ctx context.Context, chatModel model.ChatModel, imagePath string) {
+func useLocalImage(ctx context.Context, chatModel model.ToolCallingChatModel, imagePath string) {
 	imageData, err := os.ReadFile(imagePath)
 	if err != nil {
 		log.Printf("读取图像文件失败: %v", err)

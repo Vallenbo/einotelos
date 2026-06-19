@@ -11,13 +11,13 @@ import (
 
 // MemoryAgent 通过消息列表实现短期记忆，是所有记忆类型的基础。
 type MemoryAgent struct {
-	chatModel           model.ChatModel
+	chatModel           model.ToolCallingChatModel
 	conversationHistory []*schema.Message
 	maxHistory          int
 }
 
 // NewMemoryAgent 初始化系统消息作为对话起点。
-func NewMemoryAgent(chatModel model.ChatModel, maxHistory int) *MemoryAgent {
+func NewMemoryAgent(chatModel model.ToolCallingChatModel, maxHistory int) *MemoryAgent {
 	return &MemoryAgent{
 		chatModel: chatModel,
 		conversationHistory: []*schema.Message{
@@ -48,7 +48,7 @@ func (a *MemoryAgent) Chat(ctx context.Context, userInput string) (string, error
 }
 
 // demonstrateShortTermMemory 通过连续的对话展示短期记忆的效果。
-func demonstrateShortTermMemory(ctx context.Context, chatModel model.ChatModel) {
+func demonstrateShortTermMemory(ctx context.Context, chatModel model.ToolCallingChatModel) {
 	agent := NewMemoryAgent(chatModel, 10)
 
 	conversations := []string{

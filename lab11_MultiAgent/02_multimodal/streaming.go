@@ -13,7 +13,7 @@ import (
 
 // streamingMultimodalChat 流式输出在多模态场景下的使用方式。
 // 流式输出对用户体验至关重要——用户无需等待完整生成，可边看结果边思考后续提问。
-func streamingMultimodalChat(ctx context.Context, chatModel model.ChatModel) {
+func streamingMultimodalChat(ctx context.Context, chatModel model.ToolCallingChatModel) {
 	imageURL := "https://example.com/complex-scene.jpg"
 
 	messages := []*schema.Message{

@@ -22,7 +22,7 @@ import (
 
 // ARKChatModel 基于火山引擎 ARK API 的 ChatModel 实现。
 // 直接通过 HTTP 调用 ARK 的 /chat/completions 端点，而非使用 eino-ext 的封装。
-// 这样做的目的是完整展示如何实现 Eino 的 model.ChatModel 接口，包括：
+// 这样做的目的是完整展示如何实现 Eino 的 model.ToolCallingChatModel 接口，包括：
 // - Generate（同步生成）
 // - Stream（SSE 流式生成）
 // - BindTools（工具绑定）
@@ -126,7 +126,7 @@ type arkStreamResponse struct {
 	} `json:"choices"`
 }
 
-// 以下三个方法实现 Eino 的 model.ChatModel 接口。
+// 以下三个方法实现 Eino 的 model.ToolCallingChatModel 接口。
 
 // Generate 发送非流式请求，获取完整响应。
 // 先转换 Eino 的 schema.Message 为 ARK 格式，再通过 HTTP POST 发送。

@@ -17,7 +17,7 @@ import (
 )
 
 // llmRerank 使用 LLM 对粗召结果逐篇评估相关性并重新排序。
-func llmRerank(ctx context.Context, cm model.ChatModel, query string, docs []ScoredDoc, topK int) ([]ScoredDoc, error) {
+func llmRerank(ctx context.Context, cm model.ToolCallingChatModel, query string, docs []ScoredDoc, topK int) ([]ScoredDoc, error) {
 	type ranked struct {
 		index  int
 		score  int

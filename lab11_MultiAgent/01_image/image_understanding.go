@@ -72,7 +72,7 @@ func main() {
 
 // multiRoundImageChat 演示基于同一图像的连续追问模式。
 // 关键设计决策：图像只出现在第一轮消息中，后续轮次仅传入文本——模型会记住之前"看到"的图像内容。
-func multiRoundImageChat(ctx context.Context, chatModel model.ChatModel, imageURL string) {
+func multiRoundImageChat(ctx context.Context, chatModel model.ToolCallingChatModel, imageURL string) {
 	// 第一轮：发送图像并要求宽泛描述，为后续追问建立基础认知。
 	messages := []*schema.Message{
 		schema.SystemMessage("你是一个图像分析专家。"),

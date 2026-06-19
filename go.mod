@@ -1,9 +1,9 @@
 module github.com/NuyoahCh/einotelos
 
-go 1.25.0
+go 1.26.4
 
 require (
-	github.com/cloudwego/eino v0.7.8
+	github.com/cloudwego/eino v0.9.9
 	github.com/cloudwego/eino-ext/components/document/loader/file v0.0.0-20251208120430-a84219023f62
 	github.com/cloudwego/eino-ext/components/document/loader/s3 v0.0.0-20251208120430-a84219023f62
 	github.com/cloudwego/eino-ext/components/document/loader/url v0.0.0-20251208120430-a84219023f62
