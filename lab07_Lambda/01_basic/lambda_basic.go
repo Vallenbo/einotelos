@@ -17,13 +17,11 @@ func main() {
 
 	// InvokableLambda 接受一个普通函数，自动包装为符合 compose.Chain 接口的组件
 	// 这里做文本清理：去首尾空格 + 转小写，模拟数据预处理步骤
-	lambda := compose.InvokableLambda(
-		func(ctx context.Context, input string) (string, error) {
-			s := strings.TrimSpace(input)
-			s = strings.ToLower(s)
-			return s, nil
-		},
-	)
+	lambda := compose.InvokableLambda(func(ctx context.Context, input string) (string, error) {
+		s := strings.TrimSpace(input)
+		s = strings.ToLower(s)
+		return s, nil
+	})
 
 	chain := compose.NewChain[string, string]()
 	chain.AppendLambda(lambda)
