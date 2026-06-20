@@ -1,45 +1,36 @@
 // Package config 集中管理所有运行时配置。
-// 从环境变量读取配置项（而非配置文件），原因：
-// 1. API Key 等敏感信息不适合硬编码或提交到 Git
-// 2. 环境变量是 12-Factor App 推荐的配置方式
-// 3. 部署时修改配置无需重新构建
+// 从 YAML 配置文件读取配置项，原因：
+// 1. YAML 可读性高，结构化配置一目了然
+// 2. 支持丰富的默认值，降低上手门槛
+// 3. 便于复用：不同环境使用不同的 yaml 文件
 package config
 
 import (
-	"errors"
+	"fmt"
 	"os"
+
+	"gopkg.in/yaml.v3"
 )
 
-// Load 从环境变量读取配置。
-// 必须的变量：ARK_API_KEY
-// 可选的变量：ARK_MODEL_NAME、ARK_EMBEDDING_MODEL、ARK_BASE_URL、VECTOR_DB_TYPE
-// 缺失可选变量时会使用合理的默认值，降低上手门槛。
-func Load() (*Config, error) {
-	apiKey := os.Getenv("ARK_API_KEY")
-	if apiKey == "" {
-		return nil, errors.New("缺少环境变量 ARK_API_KEY")
+// Load 从 YAML 配置文件读取配置。
+// path 为配置文件路径（如 "config.yaml"）。
+// YAML 中未设置的字段将使用合理的默认值。
+func Load(path string) (*Config, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("读取配置文件失败: %w", err)
 	}
 
-	chatModel := os.Getenv("ARK_MODEL_NAME")
-	if chatModel == "" {
-		chatModel = "doubao-pro-32k"
-	}
-
-	embeddingModel := os.Getenv("ARK_EMBEDDING_MODEL")
-	if embeddingModel == "" {
-		embeddingModel = "doubao-embedding"
-	}
-
-	return &Config{
-		ARK: ARKConfig{
-			APIKey:         apiKey,
-			ChatModel:      chatModel,
-			EmbeddingModel: embeddingModel,
-			BaseURL:        getEnvOrDefault("ARK_BASE_URL", "https://ark.cn-beijing.volces.com/api/v3"),
+	cfg := &Config{
+		LLM: LLMConfig{
+			Provider:       "ark",
+			ChatModel:      "doubao-pro-32k",
+			EmbeddingModel: "doubao-embedding",
+			BaseURL:        "https://ark.cn-beijing.volces.com/api/v3",
 		},
 		VectorDB: VectorDBConfig{
-			Type: getEnvOrDefault("VECTOR_DB_TYPE", "memory"),
-			Addr: getEnvOrDefault("VECTOR_DB_ADDR", "localhost:6379"),
+			Type: "memory",
+			Addr: "localhost:6379",
 		},
 		RAG: RAGConfig{
 			TopK:           5,
@@ -47,12 +38,24 @@ func Load() (*Config, error) {
 			ChunkSize:      500,
 			ChunkOverlap:   50,
 		},
-	}, nil
-}
-
-func getEnvOrDefault(key, defaultVal string) string {
-	if val := os.Getenv(key); val != "" {
-		return val
 	}
-	return defaultVal
+
+	if err := yaml.Unmarshal(data, cfg); err != nil {
+		return nil, fmt.Errorf("解析配置文件失败: %w", err)
+	}
+
+	if cfg.LLM.APIKey == "" || cfg.LLM.APIKey == "your-api-key-here" {
+		return nil, fmt.Errorf("请在配置文件 %s 中设置有效的 llm.api_key", path)
+	}
+
+	if cfg.LLM.Provider == "deepseek" {
+		if cfg.LLM.ChatModel == "doubao-pro-32k" {
+			cfg.LLM.ChatModel = "deepseek-v4-flash"
+		}
+		if cfg.LLM.BaseURL == "https://ark.cn-beijing.volces.com/api/v3" {
+			cfg.LLM.BaseURL = "https://ai-chat.uimpcloud.com/v1"
+		}
+	}
+
+	return cfg, nil
 }

@@ -37,7 +37,7 @@ type Server struct {
 func New(cfg *config.Config) (*Server, error) {
 	ctx := context.Background()
 
-	chatModel, err := llm.NewChatModel(ctx, &cfg.ARK)
+	chatModel, err := llm.NewChatModel(ctx, &cfg.LLM)
 	if err != nil {
 		return nil, fmt.Errorf("创建模型失败: %w", err)
 	}

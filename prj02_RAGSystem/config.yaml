@@ -1,0 +1,16 @@
+llm:
+  api_key: "your-api-key-here"
+  model: "deepseek-v4-flash"
+  base_url: "https://ai-chat.uimpcloud.com/v1"
+ingest:
+  chunk_size: 500
+  chunk_overlap: 50
+  embed_dim: 128
+retrieve:
+  top_k: 5
+  threshold: 0.3
+rerank:
+  top_n: 3
+rewrite:
+  enabled: true
+  hyde_enabled: true

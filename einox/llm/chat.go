@@ -2,7 +2,6 @@ package llm
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
@@ -10,27 +9,33 @@ import (
 	"github.com/NuyoahCh/einotelos/einox/config"
 )
 
-// ChatModel 是 ARKChatModel 的门面封装。
-// 为什么需要门面：
-// 1. 统一构造入口：server 层只需调用 NewChatModel 即可获得可用实例
-// 2. 隐藏实现细节：server 层不需要关心底层用的是 ARK、OpenAI 还是其他提供商
-// 3. Inner() 方法供 workflow 包获取原始 model.ToolCallingChatModel 接口（Eino 的 compose.Chain/Graph 需要）
+// ChatModel 是底层模型的统一门面封装。
+// 通过 config.LLMConfig.Provider 字段在 ARK 和 DeepSeek 之间切换，
+// 对外暴露一致的 Generate / Stream / WithTools 接口。
 type ChatModel struct {
-	inner  model.ToolCallingChatModel
-	config *config.ARKConfig
+	inner    model.ToolCallingChatModel
+	provider string
 }
 
 // NewChatModel 创建 ChatModel 门面实例。
-// 内部使用 ARKChatModel 作为实际实现。
-func NewChatModel(ctx context.Context, cfg *config.ARKConfig) (*ChatModel, error) {
-	chatModel, err := NewARKChatModel(ctx, cfg)
-	if err != nil {
-		return nil, err
+// 根据 cfg.Provider 选择底层实现：
+//   - "ark":     火山引擎 ARK（自研 HTTP SSE 实现）
+//   - "deepseek": eino-ext DeepSeek 组件
+func NewChatModel(ctx context.Context, cfg *config.LLMConfig) (*ChatModel, error) {
+	switch cfg.Provider {
+	case "deepseek":
+		inner, err := NewDeepSeekChatModel(ctx, cfg)
+		if err != nil {
+			return nil, err
+		}
+		return &ChatModel{inner: inner, provider: "deepseek"}, nil
+	default:
+		inner, err := NewARKChatModel(ctx, cfg)
+		if err != nil {
+			return nil, err
+		}
+		return &ChatModel{inner: inner, provider: "ark"}, nil
 	}
-	return &ChatModel{
-		inner:  chatModel,
-		config: cfg,
-	}, nil
 }
 
 // Generate 生成响应。
@@ -43,20 +48,15 @@ func (m *ChatModel) Stream(ctx context.Context, messages []*schema.Message, opts
 	return m.inner.Stream(ctx, messages, opts...)
 }
 
-// WithTools 返回一个绑定了工具的新 ChatModel 实例。
-
+// WithTools 返回一个绑定了工具的新 ChatModel 实例（不可变模式，无类型断言）。
 func (m *ChatModel) WithTools(tools []*schema.ToolInfo) (*ChatModel, error) {
 	newInner, err := m.inner.WithTools(tools)
 	if err != nil {
 		return nil, err
 	}
-	newModel, ok := newInner.(*ARKChatModel)
-	if !ok {
-		return nil, fmt.Errorf("inner model type assertion failed")
-	}
 	return &ChatModel{
-		inner:  newModel,
-		config: m.config,
+		inner:    newInner,
+		provider: m.provider,
 	}, nil
 }
 

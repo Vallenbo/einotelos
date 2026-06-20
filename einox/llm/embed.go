@@ -18,7 +18,7 @@ type Embedder struct {
 
 // NewEmbedder 创建 ARK Embedder 实例。
 // 使用与 ChatModel 相同的 ARKConfig，但模型名使用 cfg.EmbeddingModel（通常不同）。
-func NewEmbedder(ctx context.Context, cfg *config.ARKConfig) (*Embedder, error) {
+func NewEmbedder(ctx context.Context, cfg *config.LLMConfig) (*Embedder, error) {
 	embedder, err := ark.NewEmbedder(ctx, &ark.EmbeddingConfig{
 		APIKey: cfg.APIKey,
 		Model:  cfg.EmbeddingModel,

@@ -17,10 +17,10 @@ func main() {
 	port := flag.Int("port", 8080, "服务端口")
 	flag.Parse()
 
-	cfg, err := config.Load()
+	cfg, err := config.Load("config.yaml")
 	if err != nil {
 		fmt.Printf("❌ 配置错误: %v\n", err)
-		fmt.Println("请确保已设置环境变量: ARK_API_KEY, ARK_MODEL_NAME")
+		fmt.Println("请确保 config.yaml 存在且 ark.api_key 已正确设置")
 		os.Exit(1)
 	}
 

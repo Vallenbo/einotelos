@@ -37,7 +37,7 @@ type ARKChatModel struct {
 // NewARKChatModel 创建 ARKChatModel 实例。
 // 从 config.ARKConfig 读取 API Key、模型名和 BaseURL。
 // 注意：apiKey 为空时直接返回错误，避免无效请求浪费资源。
-func NewARKChatModel(ctx context.Context, cfg *config.ARKConfig) (*ARKChatModel, error) {
+func NewARKChatModel(ctx context.Context, cfg *config.LLMConfig) (*ARKChatModel, error) {
 	if cfg.APIKey == "" {
 		return nil, errors.New("ARK API Key 不能为空")
 	}

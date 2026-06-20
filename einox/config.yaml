@@ -1,0 +1,24 @@
+llm:
+  provider: "ark"          # 模型提供商: ark（火山引擎）/ deepseek（DeepSeek）
+  api_key: "your-api-key-here"
+  chat_model: "doubao-pro-32k"
+  embedding_model: "doubao-embedding"
+  base_url: "https://ark.cn-beijing.volces.com/api/v3"
+
+# --- 切换到 DeepSeek 示例 ---
+# llm:
+#   provider: "deepseek"
+#   api_key: "sk-your-deepseek-key"
+#   chat_model: "deepseek-v4-flash"
+#   embedding_model: ""                          # deepseek 使用 MockEmbedder，无需配置
+#   base_url: "https://ai-chat.uimpcloud.com/v1"
+
+vectordb:
+  type: "memory"
+  addr: "localhost:6379"
+
+rag:
+  top_k: 5
+  score_threshold: 0.5
+  chunk_size: 500
+  chunk_overlap: 50

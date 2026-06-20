@@ -1,0 +1,6 @@
+llm:
+  api_key: "your-api-key-here"
+  model: "deepseek-v4-flash"
+  base_url: "https://ai-chat.uimpcloud.com/v1"
+executor:
+  max_concurrent: 3
